@@ -2729,7 +2729,7 @@ function renderTaskSpecificControls() {
         <span class="val" id="valBeamE" style="min-width:92px;">${Math.round(curE)} GPa (${estHz} Hz)</span>
       </div>
       <div class="control-row">
-        <label class="toggle" title="A second arm on the beam that the controller does not know about">
+        <label class="toggle" id="lblBeamDisturber">
           <input type="checkbox" id="chkBeamDisturber" ${currentParams.beamDisturber ? 'checked' : ''} /> Unknown disturber arm
         </label>
       </div>
@@ -2737,11 +2737,29 @@ function renderTaskSpecificControls() {
         <button class="btn impulse" id="btnStrikeZ" title="Strike the beam tip downward">Strike down</button>
         <button class="btn impulse" id="btnStrikeY" title="Strike the beam tip sideways">Strike sideways</button>
       </div>`;
+    // The disturber arm belongs to the Hold task (the core keeps it off in self-excited tracking,
+    // whose laps leave the arm no posture margin for its extra base motion).
+    const syncBeamDisturberToggle = () => {
+      const hold = Number(currentParams.beamTaskMode) === 1;
+      const chk = document.getElementById('chkBeamDisturber');
+      chk.disabled = !hold;
+      if (!hold) chk.checked = false;
+      document.getElementById('lblBeamDisturber').title = hold
+        ? 'A second arm on the beam that the controller does not know about'
+        : 'Available in the Hold in world task';
+    };
+    syncBeamDisturberToggle();
     document.getElementById('selBeamMode').onchange = (e) => {
       currentParams.beamTaskMode = Number(e.target.value);
       history = [];
       trailCount = 0;
-      worker.postMessage({ type: 'setParams', params: { beamTaskMode: currentParams.beamTaskMode } });
+      const params = { beamTaskMode: currentParams.beamTaskMode };
+      if (currentParams.beamTaskMode !== 1 && currentParams.beamDisturber) {
+        currentParams.beamDisturber = false;
+        params.beamDisturber = false;
+      }
+      worker.postMessage({ type: 'setParams', params });
+      syncBeamDisturberToggle();
       syncOverlayVisibility();
       syncPathCamButton();
     };
@@ -3332,7 +3350,8 @@ if (initDemo === 5) {
     bootOverrides.beamTaskMode = Number(qs.get('beamMode')) === 1 ? 1 : 0;
   }
   if (qs.has('disturber')) {
-    bootOverrides.beamDisturber = qs.get('disturber') === '1';
+    // Hold task only (as the core: Fr3WebController::setParams).
+    bootOverrides.beamDisturber = qs.get('disturber') === '1' && bootOverrides.beamTaskMode === 1;
   }
 }
 // Recordings: the pose-frame triads and force arrows read as debug graphics in a clip.
