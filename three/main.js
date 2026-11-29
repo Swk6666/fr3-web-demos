@@ -20,7 +20,7 @@ const CAMERA_PRESETS = {
 };
 
 const BEAM_CAMERA_PRESETS = {
-  // Oblique 3/4 hero: FR3 + crystal brandy glass large on right, 3.5 m stress beam sweeping back-left to root clamp
+  // Oblique 3/4 hero: FR3 + crystal brandy glass large on right, 3.5 m beam sweeping back-left to root clamp
   hero: { pos: [2.20, -2.35, 2.68], target: [-0.68, 0.0, 1.84], fov: 31 },
   workcell: { pos: [-1.45, -4.85, 2.38], target: [-1.55, 0.0, 1.76], fov: 33 },
   detail: { pos: [-1.75, -1.85, 2.15], target: [-3.15, 0.0, 1.55], fov: 30 },
@@ -437,7 +437,7 @@ const TRAIL_MAX = 240;
 let trailPts = new Float32Array(TRAIL_MAX * 3);
 let trailCount = 0;
 
-// --- 3.5 m Flexible Beam Smooth Skinned Mesh, Stress Heatmap & Pedestal ---
+// --- 3.5 m Flexible Beam Smooth Skinned Mesh, Displacement Heatmap & Pedestal ---
 const BEAM_STATIONS = 64;
 const BEAM_W = 0.039;
 const BEAM_H = 0.031;
@@ -452,11 +452,14 @@ const BEAM_PROFILE = [
   [BEAM_W - BEAM_C, -BEAM_H],
   [BEAM_W, -BEAM_H + BEAM_C],
 ];
-const STRESS_STOPS = [
-  { t: 0.0, c: srgb(0.42, 0.48, 0.56) },
-  { t: 0.30, c: srgb(0.14, 0.80, 0.92) },
-  { t: 0.65, c: srgb(0.96, 0.62, 0.06) },
-  { t: 1.0, c: srgb(0.94, 0.27, 0.24) },
+// Finite-element style displacement contour: blue at rest, red at DISP_FULL_SCALE_MM and above.
+const DISP_FULL_SCALE_MM = 20.0;
+const DISP_STOPS = [
+  { t: 0.0, c: srgb(0.15, 0.39, 0.92) },
+  { t: 0.25, c: srgb(0.02, 0.71, 0.83) },
+  { t: 0.5, c: srgb(0.13, 0.77, 0.37) },
+  { t: 0.75, c: srgb(0.92, 0.70, 0.03) },
+  { t: 1.0, c: srgb(0.94, 0.27, 0.27) },
 ];
 const BEAM_BASE_COLOR = srgb(0.54, 0.60, 0.67);
 const tmpColA = new THREE.Color();
@@ -467,17 +470,17 @@ const tmpNormZ = new THREE.Vector3();
 const tmpWorldUp = new THREE.Vector3(0, 0, 1);
 const tmpBasisMat = new THREE.Matrix4();
 
-function sampleStressColor(val, outColor) {
+function sampleDisplacementColor(val, outColor) {
   const v = Math.max(0, Math.min(1, val));
-  for (let i = 0; i < STRESS_STOPS.length - 1; i++) {
-    const a = STRESS_STOPS[i];
-    const b = STRESS_STOPS[i + 1];
-    if (v <= b.t || i === STRESS_STOPS.length - 2) {
+  for (let i = 0; i < DISP_STOPS.length - 1; i++) {
+    const a = DISP_STOPS[i];
+    const b = DISP_STOPS[i + 1];
+    if (v <= b.t || i === DISP_STOPS.length - 2) {
       const u = Math.max(0, Math.min(1, (v - a.t) / Math.max(1e-6, b.t - a.t)));
       return outColor.copy(a.c).lerp(b.c, u);
     }
   }
-  return outColor.copy(STRESS_STOPS[0].c);
+  return outColor.copy(DISP_STOPS[0].c);
 }
 
 function buildFlexibleBeamVisuals(bodyNames) {
@@ -543,7 +546,7 @@ function buildFlexibleBeamVisuals(bodyNames) {
   ped.add(clampFace);
   rootGroup.add(ped);
 
-  // 2. Smooth 64-Station Vertex-Skinned Chamfered Flexible Beam with Bending Stress Vertex Colors
+  // 2. Smooth 64-Station Vertex-Skinned Chamfered Flexible Beam with Displacement Vertex Colors
   const ringN = BEAM_PROFILE.length;
   const vertCount = BEAM_STATIONS * ringN;
   const positions = new Float32Array(vertCount * 3);
@@ -701,8 +704,7 @@ function buildFlexibleBeamVisuals(bodyNames) {
 function updateFlexibleBeamVisuals(telemetry) {
   if (!beamVisuals || !telemetry.beamNodes || telemetry.beamNodes.length < 30) return;
   const bn = telemetry.beamNodes;
-  const stress = telemetry.beamStress || [0, 0, 0, 0, 0, 0, 0, 0];
-  const showStress = chkOverlayStress.checked;
+  const showDisp = chkOverlayDisp.checked;
   const showDeflect = chkOverlayDeflect5x.checked;
 
   for (let i = 0; i < 10; i++) {
@@ -714,14 +716,10 @@ function updateFlexibleBeamVisuals(telemetry) {
   const colAttr = beamVisuals.colors;
   const defPts = beamVisuals.deflectPts;
 
-  const sampleStressAt = (s) => {
-    const idxF = s * 8.0 - 0.5;
-    if (idxF <= 0) return Math.min(1, stress[0] * (1.0 + 0.14 * (-idxF)));
-    if (idxF >= 7) return Math.max(0, stress[7] * Math.max(0, 1.0 - (idxF - 7.0) * 1.6));
-    const i0 = Math.floor(idxF);
-    const f = idxF - i0;
-    return stress[i0] * (1 - f) + stress[i0 + 1] * f;
-  };
+  // Displacement from the straight, horizontal axis through the clamped root (the pre-camber keeps the
+  // loaded beam on it at rest); the axial part is far below a millimetre and left out.
+  const rootY = beamVisuals.nodePts[0].y;
+  const rootZ = beamVisuals.nodePts[0].z;
 
   for (let k = 0; k < BEAM_STATIONS; k++) {
     const s = k / (BEAM_STATIONS - 1);
@@ -732,8 +730,9 @@ function updateFlexibleBeamVisuals(telemetry) {
     else tmpSideY.normalize();
     tmpNormZ.crossVectors(tmpVecB, tmpSideY).normalize();
 
-    if (showStress) {
-      sampleStressColor(sampleStressAt(s), tmpColA);
+    if (showDisp) {
+      const dispMm = 1000.0 * Math.hypot(tmpVecA.y - rootY, tmpVecA.z - rootZ);
+      sampleDisplacementColor(dispMm / DISP_FULL_SCALE_MM, tmpColA);
     } else {
       tmpColA.copy(BEAM_BASE_COLOR);
     }
@@ -749,11 +748,12 @@ function updateFlexibleBeamVisuals(telemetry) {
       colAttr[vIdx + 2] = tmpColA.b;
     }
 
-    const refX = -3.5 + 3.5 * s;
-    const refZ = 1.55;
-    defPts[3 * k + 0] = refX + 5.0 * (tmpVecA.x - refX);
-    defPts[3 * k + 1] = 5.0 * tmpVecA.y;
-    defPts[3 * k + 2] = refZ + 5.0 * (tmpVecA.z - refZ);
+    // 5x the transverse displacement only: the curve parameter is uniform per node interval and the
+    // display stations are not evenly spaced in x, so amplifying x as well pushed the line about
+    // 0.46 m past the tip and back.
+    defPts[3 * k + 0] = tmpVecA.x;
+    defPts[3 * k + 1] = rootY + 5.0 * (tmpVecA.y - rootY);
+    defPts[3 * k + 2] = rootZ + 5.0 * (tmpVecA.z - rootZ);
   }
 
   beamVisuals.beamGeo.attributes.position.needsUpdate = true;
@@ -879,8 +879,8 @@ function syncOverlayVisibility() {
     beamVisuals.beamDeflect5xLine.visible = chkOverlayDeflect5x.checked;
     beamVisuals.beamRefLine.visible = chkOverlayDeflect5x.checked || showPath;
   }
-  rowOverlayStress.classList.toggle('hidden', !isBeam);
-  stressLegend.classList.toggle('hidden', !isBeam || !chkOverlayStress.checked);
+  rowOverlayDisp.classList.toggle('hidden', !isBeam);
+  dispLegend.classList.toggle('hidden', !isBeam || !chkOverlayDisp.checked);
   rowOverlayDeflect5x.classList.toggle('hidden', !isBeam);
 }
 
@@ -2297,10 +2297,10 @@ const teleopStatusPill = document.getElementById('teleopStatusPill');
 const chkOverlayPath = document.getElementById('chkOverlayPath');
 const chkOverlayFrames = document.getElementById('chkOverlayFrames');
 const chkOverlayForce = document.getElementById('chkOverlayForce');
-const chkOverlayStress = document.getElementById('chkOverlayStress');
+const chkOverlayDisp = document.getElementById('chkOverlayDisp');
 const chkOverlayDeflect5x = document.getElementById('chkOverlayDeflect5x');
-const rowOverlayStress = document.getElementById('rowOverlayStress');
-const stressLegend = document.getElementById('stressLegend');
+const rowOverlayDisp = document.getElementById('rowOverlayDisp');
+const dispLegend = document.getElementById('dispLegend');
 const rowOverlayDeflect5x = document.getElementById('rowOverlayDeflect5x');
 const teleopBarEls = [0, 1, 2, 3, 4, 5].map((i) => document.getElementById(`tb${i}`));
 const keycapEls = new Map();
@@ -2557,7 +2557,7 @@ btnTeleopBrake.onclick = () => {
 chkOverlayPath.onchange = syncOverlayVisibility;
 chkOverlayFrames.onchange = syncOverlayVisibility;
 chkOverlayForce.onchange = syncOverlayVisibility;
-chkOverlayStress.onchange = syncOverlayVisibility;
+chkOverlayDisp.onchange = syncOverlayVisibility;
 chkOverlayDeflect5x.onchange = syncOverlayVisibility;
 
 for (const [code, el] of keycapEls) {
@@ -3342,7 +3342,7 @@ if (qs.get('overlays') === '0') {
   chkOverlayPath.checked = false;
   chkOverlayFrames.checked = false;
   chkOverlayForce.checked = false;
-  chkOverlayStress.checked = false;
+  chkOverlayDisp.checked = false;
   chkOverlayDeflect5x.checked = false;
 }
 setSidebarCollapsed(
