@@ -182,7 +182,7 @@
     <position name="ajoint4" joint="kuka_joint4" kp="160000" kv="900" ctrlrange="-3.14 3.14" />
     <position name="ajoint5" joint="kuka_joint5" kp="160000" kv="900" ctrlrange="-3.14 3.14" />
     <position name="ajoint6" joint="kuka_joint6" kp="160000" kv="900" ctrlrange="-3.14 3.14" />
-  <motor name="actuator1" joint="motor1" gear="1" ctrllimited="true" ctrlrange="-60 60" /><motor name="actuator2" joint="motor2" gear="1" ctrllimited="true" ctrlrange="-60 60" /><motor name="actuator3" joint="motor3" gear="1" ctrllimited="true" ctrlrange="-60 60" /><motor name="actuator4" joint="motor4" gear="1" ctrllimited="true" ctrlrange="-60 60" /><motor name="actuator5" joint="motor5" gear="1" ctrllimited="true" ctrlrange="-7 7" /><motor name="actuator6" joint="motor6" gear="1" ctrllimited="true" ctrlrange="-7 7" /><motor name="actuator7" joint="motor7" gear="1" ctrllimited="true" ctrlrange="-7 7" /></actuator>
+  <motor name="actuator1" joint="motor1" gear="1" ctrllimited="true" ctrlrange="-87.0 87.0" /><motor name="actuator2" joint="motor2" gear="1" ctrllimited="true" ctrlrange="-87.0 87.0" /><motor name="actuator3" joint="motor3" gear="1" ctrllimited="true" ctrlrange="-87.0 87.0" /><motor name="actuator4" joint="motor4" gear="1" ctrllimited="true" ctrlrange="-87.0 87.0" /><motor name="actuator5" joint="motor5" gear="1" ctrllimited="true" ctrlrange="-12.0 12.0" /><motor name="actuator6" joint="motor6" gear="1" ctrllimited="true" ctrlrange="-12.0 12.0" /><motor name="actuator7" joint="motor7" gear="1" ctrllimited="true" ctrlrange="-12.0 12.0" /></actuator>
   <sensor>
     <force name="attachment_site_force" site="force_sensor_weld_site" />
     <torque name="attachment_site_torque" site="force_sensor_weld_site" />
