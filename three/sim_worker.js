@@ -1,5 +1,5 @@
 // Dedicated Web Worker: runs MuJoCo 4.0.1 + SE(3) Impedance + ProxQP at 1 kHz inside WASM.
-// Every demo runs the codex/sim-accuracy low level (WASM AlignedRunner: joint sensors, link
+// Every demo runs the aligned simulation low level (WASM AlignedRunner: joint sensors, link
 // estimator, GRU, friction shaping, full MOB, SE3, QP on the elastic plant, exported by
 // simulation/web/tools/export_sim_scene.py); the rigid scenes below are only the fallback when an
 // aligned scene cannot be loaded.
@@ -15,7 +15,7 @@ let accumSim = 0;
 let loadedAssets = false;
 let currentDemoId = 0;
 let currentLoadId = 0;
-// Demos on the codex/sim-accuracy low level -> exported scene (export_sim_scene.py SCENES).
+// Demos on the aligned simulation low level -> exported scene (export_sim_scene.py SCENES).
 const ALIGNED_DEMOS = new Map([[0, 'kuka'], [1, 'kuka'], [2, 'cartpole'], [4, 'docking'], [5, 'beam']]);
 const alignedScenes = new Map();   // scene -> { xml, document } once its assets are in the session
 let currentAligned = false;

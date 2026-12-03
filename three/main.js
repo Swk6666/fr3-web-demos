@@ -44,7 +44,7 @@ const DEMO_META = {
   },
   1: {
     title: 'Tracking',
-    desc: 'The end effector traces a taiji (yin-yang) symbol and a circle in world space, with the glass on board, while the base keeps moving.',
+    desc: 'The end effector traces a vertical figure-8 and its circumscribed circle in world space, with the glass on board, while the base keeps moving.',
     phaseNames: { 0: 'Tracking' },
     paramsOverride: { kTrans: 200, kRot: 200, trackingMode: 0 },
     cam: { pos: [0.68, 0.52, 2.70], target: [-0.46, 1.28, 2.48], fov: 30 },
@@ -2354,7 +2354,7 @@ function syncBaseSeg() {
   for (const b of segBaseBtns) b.classList.toggle('active', Number(b.dataset.mode) === mode);
 }
 
-// Still Wine / Tracking / Docking / Flexible Beam on the codex/sim-accuracy low level: the SE3 gains
+// Still Wine / Tracking / Docking / Flexible Beam on the aligned simulation low level: the SE3 gains
 // come from its scenario (hold_kuka.yaml; docking_kuka.yaml for Docking), so the stiffness sliders do
 // not apply, nor does the Docking wrist-compliance switch (the wrist sensor feedback is docking_kuka's).
 let sceneAligned = false;
@@ -2676,7 +2676,7 @@ function renderTaskSpecificControls() {
       <div class="control-row">
         <label for="selTrackMode">Path</label>
         <select id="selTrackMode">
-          <option value="0" ${currentParams.trackingMode === 0 ? 'selected' : ''}>Taiji + circle</option>
+          <option value="0" ${currentParams.trackingMode === 0 ? 'selected' : ''}>Figure-8 + circle</option>
           <option value="1" ${currentParams.trackingMode === 1 ? 'selected' : ''}>Line + circle</option>
         </select>
       </div>
