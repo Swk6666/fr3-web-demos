@@ -2726,7 +2726,7 @@ document.addEventListener('visibilitychange', () => {
 
 // --- SpaceMouse (WebHID), same mapping as simulation/fr3_sim/robot/spacemouse_teleop.py ---
 // Settings mirror simulation/scenarios/hold_kuka.yaml native.spacemouse; the full-scale
-// speeds (0.20 m/s, 0.30 rad/s), the tau = 0.08 s velocity smoothing, the 0.6 rad/s joint cap
+// speeds (0.20 m/s, 0.30 rad/s), the tau = 0.25 s velocity smoothing, the 0.6 rad/s joint cap
 // and the 2.5 s reset (which ignores the axes until it ends) live in the C++ controller.
 const SM_SETTINGS = {
   translationSensitivity: 1.0,
