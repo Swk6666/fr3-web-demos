@@ -328,6 +328,8 @@ onmessage = async (e) => {
       session.triggerTeleopHome();
     } else if (msg.type === 'teleopBrake' && session) {
       session.triggerTeleopBrake();
+    } else if (msg.type === 'teleopFreeze' && session) {
+      session.triggerTeleopFreeze();
     } else if (msg.type === 'stepOnce' && session) {
       running = false;
       session.stepBatch(10);

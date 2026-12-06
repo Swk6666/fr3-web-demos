@@ -1,6 +1,6 @@
 {
   "name": "fixed_base_feedback_blind_gru64x1",
-  "checkpoint_source": "build/cart_planar_20261108/train_wavelike/output/best.pt",
+  "checkpoint_source": "/home/swk/swk/fr3-control/build/cart_planar_20261108/train_wavelike/output/best.pt",
   "checkpoint_sha256": "30bd6bdb417a61add97ed7ce660b15c40816d1af45854bd9f2963a0c0e6522e3",
   "feature_count": 211,
   "feature_names": [

@@ -4,6 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DEER-WBC · Interactive Simulator</title>
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1c1e" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
   <link rel="stylesheet" href="../fonts/fonts.css" />
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
@@ -135,9 +140,13 @@
           <div class="seg" id="segBase">
             <button data-mode="0" class="active">Sine</button>
             <button data-mode="2">Sea wave</button>
-            <button data-mode="1">Keyboard</button>
+            <button data-mode="1">Manual</button>
           </div>
           <p class="hint" id="teleopHint"></p>
+          <div class="sm-row hidden" id="rowSpaceMouse">
+            <span class="sm-status"><i class="sm-dot" aria-hidden="true"></i><span id="smText">SpaceMouse</span></span>
+            <button class="btn sm-btn" id="btnSpaceMouse" type="button">Connect</button>
+          </div>
         </div>
         <div id="taskControls"></div>
         <div class="btn-row">
@@ -195,15 +204,15 @@
             <span class="val" id="valScale">1.0x</span>
           </div>
           <div class="control-row">
-            <label for="selTeleopGear">Keyboard speed</label>
+            <label for="selTeleopGear" title="The SpaceMouse always runs at the Python simulator's full scale, 0.20 m/s">Keyboard speed</label>
             <select id="selTeleopGear">
-              <option value="0.4">Fine</option>
-              <option value="1" selected>Normal</option>
-              <option value="1.8">Fast</option>
+              <option value="0.2">Fine</option>
+              <option value="0.5" selected>Normal</option>
+              <option value="0.9">Fast</option>
             </select>
           </div>
           <div class="control-row">
-            <label class="toggle"><input type="checkbox" id="chkCameraFrame" checked /> Move relative to camera</label>
+            <label class="toggle" title="Keyboard only; the SpaceMouse uses the fixed world mapping of the Python simulator"><input type="checkbox" id="chkCameraFrame" checked /> Keys move relative to camera</label>
           </div>
           <div class="btn-row">
             <button class="btn" id="btnTeleopHome" title="Return base to home (R)">Home</button>

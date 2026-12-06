@@ -144,9 +144,21 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
 
 const scene = new THREE.Scene();
+// Light or dark studio, following the system colour scheme. Media capture (?capture=1) always uses the
+// light studio, so recorded clips and posters do not depend on the recording machine's settings.
+const darkSchemeMQ = window.matchMedia('(prefers-color-scheme: dark)');
+const themeCapture = new URLSearchParams(window.location.search).get('capture') === '1';
+let darkTheme = darkSchemeMQ.matches && !themeCapture;
+const STUDIO = {
+  light: { horizon: [0.945, 0.945, 0.955], top: [0.985, 0.985, 0.99], floor: [0.86, 0.86, 0.88] },
+  dark: { horizon: [0.118, 0.118, 0.126], top: [0.05, 0.05, 0.055], floor: [0.15, 0.15, 0.158] },
+};
+const studio = () => (darkTheme ? STUDIO.dark : STUDIO.light);
+// Canvas ink: black on the light theme, white on the dark one, at the given opacity.
+const ink = (a) => (darkTheme ? `rgba(255, 255, 255, ${a})` : `rgba(0, 0, 0, ${a})`);
 // Fog is mixed after tone mapping, so the sky dome below skips tone mapping and uses the
 // same horizon color: the distant floor then fades seamlessly into the backdrop.
-const FOG_COLOR = srgb(0.945, 0.945, 0.955);
+const FOG_COLOR = srgb(...studio().horizon);
 scene.background = FOG_COLOR;
 scene.fog = new THREE.Fog(FOG_COLOR, 9, 34);
 
@@ -157,7 +169,7 @@ const skyMat = new THREE.ShaderMaterial({
   depthWrite: false,
   fog: false,
   uniforms: {
-    uTopColor: { value: srgb(0.985, 0.985, 0.99) },
+    uTopColor: { value: srgb(...studio().top) },
     uHorizonColor: { value: FOG_COLOR },
     uBottomColor: { value: FOG_COLOR },
   },
@@ -254,10 +266,10 @@ headlight.target.position.copy(controls.target);
 scene.add(headlight);
 scene.add(headlight.target);
 
-// Seamless light-gray studio floor
+// Seamless studio floor (light gray, or dark gray on the dark theme)
 const floorGeo = new THREE.PlaneGeometry(96, 96);
 const floorMat = new THREE.MeshStandardMaterial({
-  color: srgb(0.86, 0.86, 0.88),
+  color: srgb(...studio().floor),
   roughness: 0.95,
   metalness: 0.02,
   envMapIntensity: 0.55,
@@ -265,6 +277,16 @@ const floorMat = new THREE.MeshStandardMaterial({
 const floorMesh = new THREE.Mesh(floorGeo, floorMat);
 floorMesh.receiveShadow = true;
 scene.add(floorMesh);
+
+// Follow a colour-scheme change while the page is open (the charts read darkTheme every frame).
+darkSchemeMQ.addEventListener?.('change', () => {
+  darkTheme = darkSchemeMQ.matches && !themeCapture;
+  const st = studio();
+  FOG_COLOR.copy(srgb(...st.horizon));
+  scene.fog.color.copy(FOG_COLOR);
+  skyMat.uniforms.uTopColor.value.copy(srgb(...st.top));
+  floorMat.color.copy(srgb(...st.floor));
+});
 
 // Dynamic groups
 const robotGroup = new THREE.Group();
@@ -1571,9 +1593,10 @@ function updateWorldOverlays(msg) {
   for (let i = 0; i < baseTrailCount; i++) {
     const u = baseTrailCount > 1 ? i / (baseTrailCount - 1) : 1;
     const a = u * u;
-    baseTrailCols[3 * i] = 0.945 + a * (BASE_TRAIL_RGB[0] - 0.945);
-    baseTrailCols[3 * i + 1] = 0.945 + a * (BASE_TRAIL_RGB[1] - 0.945);
-    baseTrailCols[3 * i + 2] = 0.955 + a * (BASE_TRAIL_RGB[2] - 0.955);
+    const bg = studio().horizon;
+    baseTrailCols[3 * i] = bg[0] + a * (BASE_TRAIL_RGB[0] - bg[0]);
+    baseTrailCols[3 * i + 1] = bg[1] + a * (BASE_TRAIL_RGB[1] - bg[1]);
+    baseTrailCols[3 * i + 2] = bg[2] + a * (BASE_TRAIL_RGB[2] - bg[2]);
   }
   baseTrail.geometry.attributes.position.needsUpdate = true;
   baseTrail.geometry.attributes.color.needsUpdate = true;
@@ -1931,7 +1954,7 @@ function drawLineChart(canvasEl, seriesList, opts = {}) {
   const ph = h - padT - padB;
 
   // Subtle horizontal grid
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+  ctx.strokeStyle = ink(0.06);
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = padT + (ph * i) / 4;
@@ -1998,7 +2021,7 @@ function drawLineChart(canvasEl, seriesList, opts = {}) {
     for (const g of opts.guides) {
       if (g.value < ymin || g.value > ymax) continue;
       const y = mapY(g.value);
-      ctx.strokeStyle = g.color || 'rgba(0, 0, 0, 0.18)';
+      ctx.strokeStyle = g.color || ink(0.18);
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(w - padR, y);
@@ -2019,7 +2042,7 @@ function drawLineChart(canvasEl, seriesList, opts = {}) {
   if (opts.log) {
     const fmt = (e) => (e >= 0 ? String(10 ** e) : (10 ** e).toFixed(-e));
     ctx.save();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+    ctx.strokeStyle = ink(0.05);
     for (let e = Math.ceil(ymin); e <= Math.floor(ymax); e++) {
       const y = mapY(e);
       ctx.fillText(fmt(e), padL - 4, y + 3);
@@ -2104,7 +2127,7 @@ function drawTorqueBars(canvasEl, tauJ) {
   const limits = [87, 87, 87, 87, 12, 12, 12];
   const midY = h * 0.52;
   const maxBar = h * 0.36;
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+  ctx.strokeStyle = ink(0.12);
   ctx.beginPath();
   ctx.moveTo(8, midY);
   ctx.lineTo(w - 8, midY);
@@ -2117,7 +2140,7 @@ function drawTorqueBars(canvasEl, tauJ) {
     const bh = norm * maxBar;
     const x = 12 + j * colW;
     const bw = colW - 8;
-    ctx.fillStyle = Math.abs(norm) > 0.75 ? '#ff3b30' : norm >= 0 ? '#0071e3' : '#ff9500';
+    ctx.fillStyle = Math.abs(norm) > 0.75 ? '#ff3b30' : norm >= 0 ? (darkTheme ? '#2997ff' : '#0071e3') : '#ff9500';
     if (bh >= 0) ctx.fillRect(x, midY - bh, bw, bh);
     else ctx.fillRect(x, midY, bw, -bh);
 
@@ -2125,7 +2148,7 @@ function drawTorqueBars(canvasEl, tauJ) {
     ctx.font = '10px ui-monospace, monospace';
     ctx.textAlign = 'center';
     ctx.fillText(`J${j + 1}`, x + bw / 2, h - 5);
-    ctx.fillStyle = '#1d1d1f';
+    ctx.fillStyle = darkTheme ? '#f5f5f7' : '#1d1d1f';
     ctx.fillText(val.toFixed(1), x + bw / 2, 13);
   }
   ctx.textAlign = 'left';
@@ -2147,10 +2170,10 @@ function updateHudAndPlots(tel, rtf) {
   if (multiPhase) hudPhase.textContent = pNames[tel.phase] ?? '';
   updateReadout(tel);
 
-  const C_BLUE = '#0071e3';
+  const C_BLUE = darkTheme ? '#2997ff' : '#0071e3';
   // Statistics (RMSE, dashed) and secondary signals (base sway, contact force) in neutral greys.
   const C_STAT = '#a1a1a6';
-  const C_SIGNAL = '#6e6e73';
+  const C_SIGNAL = darkTheme ? '#98989d' : '#6e6e73';
   const STAT_DASH = [5, 3];
   const C_MAIN = C_BLUE;
   // [colour, label, dashed?]: a dashed series gets a short dashed swatch instead of a dot.
@@ -2184,13 +2207,13 @@ function updateHudAndPlots(tel, rtf) {
       ['Max torque', `${tel.maxTorqueNm.toFixed(1)} N&middot;m`],
     ];
     chart1Title.textContent = 'Pendulum angle from upright (deg)';
-    chart1Legend.innerHTML = legend([[C_MAIN, 'Angle'], ['rgba(0, 0, 0, 0.16)', '±10° band']]);
+    chart1Legend.innerHTML = legend([[C_MAIN, 'Angle'], [ink(0.16), '±10° band']]);
     series = [{ color: C_MAIN, tag: '', digits: 1, breakJump: 180, get: (p) => p.pendulumAngleDeg }];
     chartOpts = {
       yRange: [-180, 180],
       unit: 'deg',
-      bands: [{ min: -10, max: 10, color: 'rgba(0, 0, 0, 0.05)' }],
-      guides: [{ value: 0, color: 'rgba(0, 0, 0, 0.28)' }],
+      bands: [{ min: -10, max: 10, color: ink(0.05) }],
+      guides: [{ value: 0, color: ink(0.28) }],
     };
   } else if (currentDemoId === 5) {
     boxes = [
@@ -2225,7 +2248,7 @@ function updateHudAndPlots(tel, rtf) {
     chartOpts = {
       includeZero: true,
       unit: 'mm / N',
-      guides: [{ value: 0, color: 'rgba(0, 0, 0, 0.28)', label: 'seated' }],
+      guides: [{ value: 0, color: ink(0.28), label: 'seated' }],
     };
   }
 
@@ -2255,7 +2278,7 @@ let currentParams = {
   dockingCase: 0,
   dockingWristCompliance: true,
   teleopTarget: 0,
-  teleopSpeed: 1.0,
+  teleopSpeed: 0.5,
   beamYoungGpa: 12.0,
   beamTaskMode: 0,
   beamDisturber: false,
@@ -2294,6 +2317,9 @@ const teleopHud = document.getElementById('teleopHud');
 const teleopBadge = document.getElementById('teleopBadge');
 const teleopGearPill = document.getElementById('teleopGearPill');
 const teleopStatusPill = document.getElementById('teleopStatusPill');
+const rowSpaceMouse = document.getElementById('rowSpaceMouse');
+const smText = document.getElementById('smText');
+const btnSpaceMouse = document.getElementById('btnSpaceMouse');
 const chkOverlayPath = document.getElementById('chkOverlayPath');
 const chkOverlayFrames = document.getElementById('chkOverlayFrames');
 const chkOverlayForce = document.getElementById('chkOverlayForce');
@@ -2387,9 +2413,21 @@ const TELEOP_KEYS = new Set([
 ]);
 const pressedKeys = new Set();
 let pointerKey = null;
-let teleopGear = 1.0;
+// Keyboard gears as fractions of the Python-matched full scale (0.20 m/s, 0.30 rad/s):
+// 0.2 / 0.5 / 0.9 keep the keyboard's physical speeds from before that scale was doubled.
+let teleopGear = 0.5;
 let shiftHeld = false;
 let lastSentAxes = [0, 0, 0, 0, 0, 0];
+// SpaceMouse (WebHID) state; the reader itself is further down.
+const hidApi = typeof navigator !== 'undefined' && navigator.hid ? navigator.hid : null;
+let smDevice = null;
+let smSpec = null;
+let smAxes = [0, 0, 0, 0, 0, 0]; // pyspacemouse LEGACY order: x, y, z, roll, pitch, yaw
+let smButton = false;
+let smPrevButton = false;
+let smLastReportMs = -Infinity;
+let smWasFresh = false;
+let smError = '';
 const tmpCamFwd = new THREE.Vector3();
 const tmpCamRight = new THREE.Vector3();
 
@@ -2399,7 +2437,18 @@ function isEditableTarget(el) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
+function keyboardTeleopActive() {
+  return pressedKeys.size > 0 || pointerKey !== null;
+}
+
+// The SpaceMouse always runs at the Python simulator's full scale (gear 1.0);
+// keyboard gears and Shift fine mode apply to the keyboard only.
+function spaceMouseDriving() {
+  return smDevice !== null && !keyboardTeleopActive();
+}
+
 function effectiveTeleopSpeed() {
+  if (spaceMouseDriving()) return 1.0;
   return teleopGear * (shiftHeld ? 0.35 : 1.0);
 }
 
@@ -2407,15 +2456,19 @@ function syncTeleopUiChrome() {
   const mode = Number(currentParams.teleopTarget || 0);
   const kbdActive = mode === 1;
   teleopHud.classList.toggle('hidden', !kbdActive);
-  teleopBadge.textContent = 'Keyboard';
-  if (kbdActive) {
+  const smDriving = spaceMouseDriving();
+  teleopBadge.textContent = smDriving ? 'SpaceMouse' : 'Keyboard';
+  if (kbdActive && smDevice) {
+    teleopHint.innerHTML = 'Drive the base with the SpaceMouse (button 1 returns home) or the keys <code>WASD</code>/<code>QE</code>, <code>IJKL</code>/<code>UO</code>. <code>Tab</code> to exit.';
+  } else if (kbdActive) {
     teleopHint.innerHTML = 'Drive the base with <code>WASD</code>/<code>QE</code> and <code>IJKL</code>/<code>UO</code>. <code>Tab</code> to exit.';
   } else if (mode === 2) {
     teleopHint.textContent = 'Replays a recorded 110 s sea-wave base motion.';
   } else {
     teleopHint.innerHTML = 'Multi-axis sinusoidal base motion. Press <code>Tab</code> to drive it yourself.';
   }
-  teleopGearPill.textContent = shiftHeld ? `FINE ${(teleopGear * 0.35).toFixed(2)}x` : `${teleopGear.toFixed(1)}x`;
+  const linSpeed = 0.2 * (smDriving ? 1.0 : teleopGear * (shiftHeld ? 0.35 : 1.0));
+  teleopGearPill.textContent = `${shiftHeld && !smDriving ? 'FINE ' : ''}${linSpeed.toFixed(2)} m/s`;
   chkMoving.closest('.control-row')?.classList.toggle('dimmed', kbdActive);
   rngScale.closest('.control-row')?.classList.toggle('dimmed', kbdActive);
 }
@@ -2437,6 +2490,9 @@ function updateTeleopHud(tel) {
   } else if (tel.teleopHoming) {
     teleopStatusPill.textContent = 'HOMING';
     teleopStatusPill.className = 'teleop-pill ok';
+  } else if (Number(tel.teleopTravel) >= 0.97) {
+    teleopStatusPill.textContent = 'TRAVEL LIMIT';
+    teleopStatusPill.className = 'teleop-pill warn';
   } else {
     teleopStatusPill.className = 'teleop-pill hidden';
   }
@@ -2476,9 +2532,32 @@ function computeWorldTeleopAxes() {
   return [f, -r, u, roll, pitch, yaw];
 }
 
+// Python (robot/spacemouse_teleop.py): input older than 0.25 s freezes the KUKA command
+// (a running reset continues) and forgets the button state. The keyboard has no such timeout.
+function syncSpaceMouseFreshness() {
+  const fresh = smFresh();
+  if (smWasFresh && !fresh) {
+    smPrevButton = false;
+    if (Number(currentParams.teleopTarget || 0) === 1 && !keyboardTeleopActive()) {
+      worker.postMessage({ type: 'teleopFreeze' });
+    }
+  }
+  smWasFresh = fresh;
+}
+
 function syncTeleopAxes(force = false) {
+  syncSpaceMouseFreshness();
   const mode = Number(currentParams.teleopTarget || 0);
-  const axes = mode === 1 ? computeWorldTeleopAxes() : [0, 0, 0, 0, 0, 0];
+  let axes = [0, 0, 0, 0, 0, 0];
+  if (mode === 1) axes = keyboardTeleopActive() ? computeWorldTeleopAxes() : spaceMouseWorldAxes();
+  const speed = effectiveTeleopSpeed();
+  if (speed !== currentParams.teleopSpeed) {
+    currentParams.teleopSpeed = speed;
+    worker.postMessage({ type: 'setParams', params: { teleopSpeed: speed } });
+    syncTeleopUiChrome();
+  } else if (teleopBadge.textContent !== (spaceMouseDriving() ? 'SpaceMouse' : 'Keyboard')) {
+    syncTeleopUiChrome();
+  }
   let changed = force;
   if (!changed) {
     for (let i = 0; i < 6; i++) {
@@ -2601,9 +2680,9 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'Digit1') { e.preventDefault(); setTeleopGear(0.4); return; }
-  if (e.code === 'Digit2') { e.preventDefault(); setTeleopGear(1.0); return; }
-  if (e.code === 'Digit3') { e.preventDefault(); setTeleopGear(1.8); return; }
+  if (e.code === 'Digit1') { e.preventDefault(); setTeleopGear(0.2); return; }
+  if (e.code === 'Digit2') { e.preventDefault(); setTeleopGear(0.5); return; }
+  if (e.code === 'Digit3') { e.preventDefault(); setTeleopGear(0.9); return; }
   if (e.code === 'KeyR' && !e.repeat) {
     e.preventDefault();
     worker.postMessage({ type: 'teleopHome' });
@@ -2645,6 +2724,210 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTeleopInputs();
 });
 
+// --- SpaceMouse (WebHID), same mapping as simulation/fr3_sim/robot/spacemouse_teleop.py ---
+// Settings mirror simulation/scenarios/hold_kuka.yaml native.spacemouse; the full-scale
+// speeds (0.20 m/s, 0.30 rad/s), the tau = 0.08 s velocity smoothing, the 0.6 rad/s joint cap
+// and the 2.5 s reset (which ignores the axes until it ends) live in the C++ controller.
+const SM_SETTINGS = {
+  translationSensitivity: 1.0,
+  rotationSensitivity: 1.0,
+  deadzone: 0.05,
+  inputTimeoutMs: 250,
+};
+// pyspacemouse device table: layout and button 0 as [report id, byte, bit]. Byte indices
+// count the report id at 0 as pyspacemouse does; WebHID's event.data starts after it.
+const SM_DEVICES = {
+  '256f:c633': ['SpaceMouse Enterprise', 'combined', [3, 2, 4]],
+  '046d:c627': ['SpaceExplorer', 'split', [3, 2, 0]],
+  '046d:c626': ['SpaceNavigator', 'split', [3, 1, 0]],
+  '256f:c641': ['SpaceMouse', 'split', null],
+  '256f:c635': ['SpaceMouse Compact', 'split', [3, 1, 0]],
+  '256f:c632': ['SpaceMouse Pro Wireless', 'combined', [3, 1, 0]],
+  '256f:c638': ['SpaceMouse Pro Wireless', 'combined', [3, 1, 0]],
+  '046d:c62b': ['SpaceMouse Pro', 'split', [3, 1, 0]],
+  '256f:c62e': ['SpaceMouse Wireless', 'combined', [3, 1, 0]],
+  '256f:c63a': ['SpaceMouse Wireless', 'combined', [3, 1, 0]],
+  '256f:c652': ['3Dconnexion Universal Receiver', 'combined', [3, 1, 0]],
+  '046d:c625': ['SpacePilot', 'split', [3, 1, 0]],
+  '046d:c629': ['SpacePilot Pro', 'split', [3, 4, 0]],
+};
+const SM_FILTERS = [0x256f, 0x046d].map((vendorId) => ({ vendorId, usagePage: 0x01, usage: 0x08 }));
+const SM_AXIS_SCALE = 350.0;
+// Rotation of the source KUKA IK world's input frame (body "digui", quaternion wxyz),
+// identical in every web scene; Python uses world.body_pose("digui")[:3, :3].
+const SM_INPUT_TO_WORLD = (() => {
+  const [w, x, y, z] = [-2.59736365e-06, 2.59734136e-06, 7.07109160e-01, 7.07104840e-01];
+  const n = Math.hypot(w, x, y, z);
+  const [qw, qx, qy, qz] = [w / n, x / n, y / n, z / n];
+  return [
+    [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+    [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+    [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+  ];
+})();
+
+
+function smKey(device) {
+  const hex = (v) => v.toString(16).padStart(4, '0');
+  return `${hex(device.vendorId)}:${hex(device.productId)}`;
+}
+
+function smFresh(now = performance.now()) {
+  return smDevice !== null && now - smLastReportMs <= SM_SETTINGS.inputTimeoutMs;
+}
+
+function smMatVec(m, v) {
+  return [0, 1, 2].map((r) => m[r][0] * v[0] + m[r][1] * v[1] + m[r][2] * v[2]);
+}
+
+function smClipNorm(v) {
+  const n = Math.hypot(v[0], v[1], v[2]);
+  return n > 1 ? v.map((c) => c / n) : v;
+}
+
+function spaceMouseWorldAxes() {
+  const zero = [0, 0, 0, 0, 0, 0];
+  if (!smFresh()) return zero;
+  const dz = SM_SETTINGS.deadzone;
+  const s = smAxes.map((a, i) => {
+    const v = a * (i < 3 ? SM_SETTINGS.translationSensitivity : SM_SETTINGS.rotationSensitivity);
+    return (Math.sign(v) * Math.max(Math.abs(v) - dz, 0)) / (1 - dz);
+  });
+  const linear = smClipNorm(smMatVec(SM_INPUT_TO_WORLD, [-s[0], s[2], s[1]]));
+  const angular = smClipNorm(smMatVec(SM_INPUT_TO_WORLD, [s[4], -s[5], s[3]]));
+  return [...linear, ...angular].map((v) => (Math.abs(v) < 1e-9 ? 0 : v));
+}
+
+function smInt16(view, byte) {
+  // pyspacemouse byte index (report id at 0) -> WebHID data offset.
+  return byte + 1 <= view.byteLength ? view.getInt16(byte - 1, true) : 0;
+}
+
+function smAxis(view, byte, sign) {
+  return Math.max(-1, Math.min(1, (sign * smInt16(view, byte)) / SM_AXIS_SCALE));
+}
+
+function onSpaceMouseReport(event) {
+  if (event.device !== smDevice) return;
+  const view = event.data;
+  const id = event.reportId;
+  const layout = smSpec ? smSpec[1] : view.byteLength >= 12 ? 'combined' : 'split';
+  let handled = false;
+  if (id === 1 && view.byteLength >= 6) {
+    smAxes[0] = smAxis(view, 1, 1);
+    smAxes[1] = smAxis(view, 3, -1);
+    smAxes[2] = smAxis(view, 5, -1);
+    if (layout === 'combined' && view.byteLength >= 12) {
+      smAxes[4] = smAxis(view, 7, -1);
+      smAxes[3] = smAxis(view, 9, -1);
+      smAxes[5] = smAxis(view, 11, 1);
+    }
+    handled = true;
+  } else if (id === 2 && layout === 'split' && view.byteLength >= 6) {
+    smAxes[4] = smAxis(view, 1, -1);
+    smAxes[3] = smAxis(view, 3, -1);
+    smAxes[5] = smAxis(view, 5, 1);
+    handled = true;
+  }
+  const btn = smSpec ? smSpec[2] : [3, 1, 0];
+  if (btn && id === btn[0] && view.byteLength >= btn[1]) {
+    smButton = ((view.getUint8(btn[1] - 1) >> btn[2]) & 1) === 1;
+    handled = true;
+  }
+  if (!handled) return;
+  smLastReportMs = performance.now();
+  if (Number(currentParams.teleopTarget || 0) === 1 && smButton && !smPrevButton) {
+    worker.postMessage({ type: 'teleopHome' });
+  }
+  smPrevButton = smButton;
+}
+
+function syncSpaceMouseRow() {
+  rowSpaceMouse.classList.remove('on', 'live', 'err');
+  if (smDevice) {
+    const live = smFresh();
+    rowSpaceMouse.classList.add(live ? 'live' : 'on');
+    smText.textContent = `${smDevice.productName || (smSpec && smSpec[0]) || 'SpaceMouse'}${live ? ' · active' : ''}`;
+    btnSpaceMouse.textContent = 'Disconnect';
+  } else {
+    if (smError) rowSpaceMouse.classList.add('err');
+    smText.textContent = smError || 'SpaceMouse';
+    btnSpaceMouse.textContent = 'Connect';
+  }
+}
+
+function resetSpaceMouseState() {
+  smAxes = [0, 0, 0, 0, 0, 0];
+  smButton = false;
+  smPrevButton = false;
+  smLastReportMs = -Infinity;
+}
+
+async function openSpaceMouse(device) {
+  if (!device || device === smDevice) return Boolean(device);
+  try {
+    if (!device.opened) await device.open();
+  } catch (err) {
+    smError = 'Cannot open device';
+    console.warn('SpaceMouse open failed:', err);
+    syncSpaceMouseRow();
+    return false;
+  }
+  if (smDevice) smDevice.removeEventListener('inputreport', onSpaceMouseReport);
+  smDevice = device;
+  smSpec = SM_DEVICES[smKey(device)] || null;
+  smError = '';
+  resetSpaceMouseState();
+  device.addEventListener('inputreport', onSpaceMouseReport);
+  syncSpaceMouseRow();
+  syncTeleopUiChrome();
+  return true;
+}
+
+async function closeSpaceMouse() {
+  const device = smDevice;
+  smDevice = null;
+  smSpec = null;
+  resetSpaceMouseState();
+  if (device) {
+    device.removeEventListener('inputreport', onSpaceMouseReport);
+    try { await device.close(); } catch (_) { /* already gone */ }
+  }
+  syncSpaceMouseRow();
+  syncTeleopUiChrome();
+  syncTeleopAxes(true);
+}
+
+if (hidApi) {
+  btnSpaceMouse.onclick = async () => {
+    if (smDevice) {
+      await closeSpaceMouse();
+      return;
+    }
+    let devices = [];
+    try {
+      devices = await hidApi.requestDevice({ filters: SM_FILTERS });
+    } catch (err) {
+      console.warn('SpaceMouse request failed:', err);
+    }
+    if (!devices.length) return;
+    if (await openSpaceMouse(devices[0])) setBaseMode(1);
+  };
+  hidApi.addEventListener('disconnect', (e) => {
+    if (e.device === smDevice) closeSpaceMouse();
+  });
+  hidApi.addEventListener('connect', (e) => {
+    if (!smDevice && SM_FILTERS.some((f) => f.vendorId === e.device.vendorId)) openSpaceMouse(e.device);
+  });
+  // Reopen a device this site was already granted, without switching the base mode.
+  hidApi.getDevices().then((devices) => {
+    const known = devices.filter((d) => SM_FILTERS.some((f) => f.vendorId === d.vendorId)
+      && d.collections.some((c) => c.usagePage === 0x01 && c.usage === 0x08));
+    if (!smDevice && known.length) openSpaceMouse(known[0]);
+  }).catch(() => {});
+}
+syncSpaceMouseRow();
+
 function renderTaskSpecificControls() {
   const meta = DEMO_META[currentDemoId];
   document.getElementById('demoTitle').textContent = meta.title;
@@ -2655,6 +2938,7 @@ function renderTaskSpecificControls() {
   rowKukaScale.classList.toggle('hidden', isBeam);
   teleopCard.classList.toggle('hidden', isBeam);
   rowBaseMode.classList.toggle('hidden', isBeam);
+  rowSpaceMouse.classList.toggle('hidden', isBeam || !hidApi);
 
   const camLabels = { hero: 'Overview', ee: 'Close-up', top: 'Top' };
   document.querySelectorAll('.cam-btn[data-cam]').forEach((btn) => {
@@ -3309,9 +3593,10 @@ function animate() {
     if (rawT >= 1) camAnim.active = false;
   }
   controls.update();
-  if (Number(currentParams.teleopTarget || 0) === 1 && (pressedKeys.size > 0 || pointerKey !== null)) {
+  if (Number(currentParams.teleopTarget || 0) === 1 && (keyboardTeleopActive() || smDevice)) {
     syncTeleopAxes(false);
   }
+  if (smDevice && rowSpaceMouse.classList.contains('live') !== smFresh()) syncSpaceMouseRow();
   headlight.position.copy(camera.position);
   headlight.target.position.copy(controls.target);
   placeForceLabel();
