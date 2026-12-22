@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { SCENE_FILES, SIZES } from './asset_manifest.js';
 
 function srgb(r, g, b) {
   return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
@@ -38,6 +39,7 @@ const DEMO_META = {
   0: {
     title: 'Still Wine',
     desc: 'Stabilizing a free-standing glass of red wine in the world frame under unknown moving\u2011base disturbances — zero spills, minimal ripples.',
+    push: 'the glass or the arm',
     phaseNames: { 0: 'Holding' },
     paramsOverride: { kTrans: 200, kRot: 200 },
     cam: { ...CAMERA_PRESETS.hero, preset: 'hero' },
@@ -45,6 +47,7 @@ const DEMO_META = {
   1: {
     title: 'Tracking',
     desc: 'The end effector traces a vertical figure-8 and its circumscribed circle in world space, with the glass on board, while the base keeps moving.',
+    push: 'the glass or the arm',
     phaseNames: { 0: 'Tracking' },
     paramsOverride: { kTrans: 200, kRot: 200, trackingMode: 0 },
     cam: { pos: [0.68, 0.52, 2.70], target: [-0.46, 1.28, 2.48], fov: 30 },
@@ -52,6 +55,7 @@ const DEMO_META = {
   2: {
     title: 'Cart-Pole',
     desc: 'A passive pendulum on the end effector is swung up and balanced while the base moves.',
+    push: 'the pendulum or the arm',
     // 3: the aligned low level's warm-up, the pendulum held by the hand (cartpole_kuka warmup_s).
     phaseNames: { 0: 'Kick', 1: 'Swing-up', 2: 'Balancing', 3: 'Held' },
     paramsOverride: { kTrans: 160, kRot: 80, supportScale: 0.3 },
@@ -60,13 +64,16 @@ const DEMO_META = {
   4: {
     title: 'Docking',
     desc: 'A plug at the wrist is compliantly aligned and seated into a docking station on a moving base.',
+    push: 'the arm',
     phaseNames: { 0: 'Settling', 1: 'Approaching', 2: 'Aligning', 3: 'Seated' },
     paramsOverride: { kTrans: 300, kRot: 300 },
-    cam: { pos: [0.12, 0.68, 2.68], target: [-0.46, 1.30, 2.57], fov: 30 },
+    // Wide enough to show the moving cart under the arm as well as the plug and its world-fixed seat.
+    cam: { pos: [1.55, -0.55, 2.95], target: [-0.55, 1.18, 2.36], fov: 29 },
   },
   5: {
     title: 'Flexible Beam',
     desc: 'The arm stands on a 3.5 m flexible beam. Its own reactions bend the beam, which shakes the base in return.',
+    push: 'the glass or the arm',
     phaseNames: { 0: 'Self-excited', 1: 'Hold', 2: 'Disturber on' },
     paramsOverride: { kTrans: 180, kRot: 160, beamYoungGpa: 8.0, beamTaskMode: 0, beamDisturber: false },
     cam: { ...BEAM_CAMERA_PRESETS.hero, preset: 'hero' },
@@ -144,11 +151,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
 
 const scene = new THREE.Scene();
-// Light or dark studio, following the system colour scheme. Media capture (?capture=1) always uses the
-// light studio, so recorded clips and posters do not depend on the recording machine's settings.
+// Light or dark studio, following the system colour scheme. Media capture (?capture=1) uses the light studio,
+// or the dark one with &theme=dark, so recorded clips do not depend on the recording machine's settings.
 const darkSchemeMQ = window.matchMedia('(prefers-color-scheme: dark)');
-const themeCapture = new URLSearchParams(window.location.search).get('capture') === '1';
-let darkTheme = darkSchemeMQ.matches && !themeCapture;
+const themeQs = new URLSearchParams(window.location.search);
+const themeCapture = themeQs.get('capture') === '1';
+let darkTheme = themeCapture ? themeQs.get('theme') === 'dark' : darkSchemeMQ.matches;
 const STUDIO = {
   light: { horizon: [0.945, 0.945, 0.955], top: [0.985, 0.985, 0.99], floor: [0.86, 0.86, 0.88] },
   dark: { horizon: [0.118, 0.118, 0.126], top: [0.05, 0.05, 0.055], floor: [0.15, 0.15, 0.158] },
@@ -280,7 +288,8 @@ scene.add(floorMesh);
 
 // Follow a colour-scheme change while the page is open (the charts read darkTheme every frame).
 darkSchemeMQ.addEventListener?.('change', () => {
-  darkTheme = darkSchemeMQ.matches && !themeCapture;
+  if (themeCapture) return;
+  darkTheme = darkSchemeMQ.matches;
   const st = studio();
   FOG_COLOR.copy(srgb(...st.horizon));
   scene.fog.color.copy(FOG_COLOR);
@@ -297,31 +306,43 @@ scene.add(overlayGroup);
 // --- Streaming Download Progress Tracker ---
 const loadBarFill = document.getElementById('loadBarFill');
 const loadProgressMeta = document.getElementById('loadProgressMeta');
-const dlProgress = {
-  glb: { loaded: 0, total: 6630320 },
-  hdr: { loaded: 0, total: 396000 },
-  wasm: { loaded: 0, total: 4200000 },
-  physics: { loaded: 0, total: 1120000 },
-};
-let peakProgressPct = 0;
+const GLB_PATH = 'assets/fr3_kuka_visual.glb';
+const HDR_PATH = 'assets/studio_ibl.hdr';
+const DEMO_SCENE = { 0: 'kuka', 1: 'kuka', 2: 'cartpole', 4: 'docking', 5: 'beam' }; // as sim_worker.js ALIGNED_DEMOS
+const dlDone = new Map(); // path -> fraction received
+let dlWanted = [];
+let shownPct = 0;
 
-function updateDownloadProgress(key, loaded, total) {
-  if (dlProgress[key]) {
-    if (total > 0) dlProgress[key].total = total;
-    dlProgress[key].loaded = Math.min(dlProgress[key].total, Math.max(dlProgress[key].loaded, loaded));
+// The files the bar covers for one demo: visuals, WASM, physics models and that demo's own scene.
+function trackDownloads(demoId) {
+  dlWanted = [
+    GLB_PATH, HDR_PATH, 'wasm/fr3_sim_wasm.wasm',
+    ...Object.keys(SIZES).filter((p) => p.startsWith('assets/physics/')),
+    ...(SCENE_FILES[DEMO_SCENE[demoId]] || []),
+  ];
+  shownPct = 0;
+  showDownloadProgress();
+}
+
+// Files count by their size on the wire. Downloads fill the bar to 95 %; the rest is building the scene.
+function showDownloadProgress(done = false) {
+  let got = 0;
+  let all = 0;
+  for (const p of dlWanted) {
+    const wire = SIZES[p]?.[1] || 0;
+    all += wire;
+    got += wire * (dlDone.get(p) || 0);
   }
-  let sumLoaded = 0;
-  let sumTotal = 0;
-  for (const item of Object.values(dlProgress)) {
-    sumLoaded += item.loaded;
-    sumTotal += item.total;
-  }
-  const pct = sumTotal > 0 ? Math.min(100, Math.round((sumLoaded / sumTotal) * 100)) : 0;
-  peakProgressPct = Math.max(peakProgressPct, pct);
-  if (loadBarFill) loadBarFill.style.width = `${Math.max(3, peakProgressPct)}%`;
-  if (loadProgressMeta) {
-    loadProgressMeta.textContent = `${peakProgressPct}%`;
-  }
+  shownPct = done ? 100 : Math.max(shownPct, all > 0 ? Math.floor((95 * got) / all) : 0);
+  if (loadBarFill) loadBarFill.style.width = `${Math.max(3, shownPct)}%`;
+  if (loadProgressMeta) loadProgressMeta.textContent = `${shownPct}%`;
+}
+
+function noteDownload(path, loaded, done = false) {
+  const size = SIZES[path]?.[0] || 0;
+  const f = done ? 1 : size > 0 ? Math.min(1, loaded / size) : 0;
+  dlDone.set(path, Math.max(dlDone.get(path) || 0, f));
+  showDownloadProgress();
 }
 
 // Loaded visual GLB geometry library + body manifest + Studio IBL
@@ -346,6 +367,7 @@ async function loadVisualAssets() {
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('./vendor/draco/');
   dracoLoader.setDecoderConfig({ type: 'wasm' });
+  dracoLoader.preload(); // the decoder downloads next to the model, not after it
   const gltfLoader = new GLTFLoader();
   gltfLoader.setDRACOLoader(dracoLoader);
 
@@ -354,27 +376,27 @@ async function loadVisualAssets() {
 
   const loadGltf = new Promise((resolve, reject) => {
     gltfLoader.load(
-      './assets/fr3_kuka_visual.glb',
+      `./${GLB_PATH}`,
       (gltf) => {
-        updateDownloadProgress('glb', dlProgress.glb.total, dlProgress.glb.total);
+        noteDownload(GLB_PATH, 0, true);
         resolve(gltf);
       },
-      (xhr) => updateDownloadProgress('glb', xhr.loaded, xhr.total || dlProgress.glb.total),
+      (xhr) => noteDownload(GLB_PATH, xhr.loaded),
       reject
     );
   });
 
   const loadHdr = new Promise((resolve) => {
     rgbeLoader.load(
-      './assets/studio_ibl.hdr',
+      `./${HDR_PATH}`,
       (tex) => {
-        updateDownloadProgress('hdr', dlProgress.hdr.total, dlProgress.hdr.total);
+        noteDownload(HDR_PATH, 0, true);
         resolve(tex);
       },
-      (xhr) => updateDownloadProgress('hdr', xhr.loaded, xhr.total || dlProgress.hdr.total),
+      (xhr) => noteDownload(HDR_PATH, xhr.loaded),
       (err) => {
         console.warn('[Studio IBL] Optional HDR failed to load:', err);
-        updateDownloadProgress('hdr', dlProgress.hdr.total, dlProgress.hdr.total);
+        noteDownload(HDR_PATH, 0, true);
         resolve(null);
       }
     );
@@ -1812,7 +1834,7 @@ function applyFrame(msg) {
     }
   }
 
-  updateHudAndPlots(telemetry, rtf);
+  updateHudAndPlots(telemetry, rtf, msg.bodyXpos);
 }
 
 // --- Real-time Telemetry & Canvas Charts ---
@@ -1830,6 +1852,7 @@ const readoutValue = document.getElementById('readoutValue');
 const readoutUnit = document.getElementById('readoutUnit');
 const readoutSub = document.getElementById('readoutSub');
 const readoutExtra = document.getElementById('readoutExtra');
+const rxBase = document.getElementById('rxBase');
 const rxFric = document.getElementById('rxFric');
 const rxFill = document.getElementById('rxFill');
 const rxNote = document.getElementById('rxNote');
@@ -1859,6 +1882,8 @@ function fixedNoNegZero(v, digits) {
   return /^-0\.?0*$/.test(t) ? t.slice(1) : t;
 }
 
+const phaseName = (tel) => DEMO_META[currentDemoId].phaseNames[tel.phase] ?? '';
+
 function updateReadout(tel) {
   const now = performance.now();
   if (now - lastReadoutMs < 150) return;
@@ -1874,12 +1899,14 @@ function updateReadout(tel) {
     readoutLabel.textContent = 'Pendulum angle';
     readoutValue.textContent = fixedNoNegZero(tel.pendulumAngleDeg, 1);
     readoutUnit.textContent = '°';
-    readoutSub.textContent = DEMO_META[2].phaseNames[tel.phase] ?? '';
+    readoutSub.textContent = phaseName(tel);
   } else if (currentDemoId === 4) {
-    readoutLabel.textContent = 'Docking gap';
-    readoutValue.textContent = tel.dockingGapMm.toFixed(2);
-    readoutUnit.textContent = 'mm';
-    readoutSub.textContent = tel.dockingSeated ? 'Seated' : 'Aligning';
+    // Seated, the contact is slightly compressed and the raw gap reads just below zero (kept under Advanced).
+    const seated = !!tel.dockingSeated;
+    readoutLabel.textContent = seated ? 'Docking' : 'Gap to seat';
+    readoutValue.textContent = seated ? 'Seated ✓' : Math.max(0, tel.dockingGapMm).toFixed(1);
+    readoutUnit.textContent = seated ? '' : 'mm';
+    readoutSub.textContent = seated ? `Contact force ${tel.dockingForceN.toFixed(1)} N` : phaseName(tel);
   } else {
     readoutLabel.textContent = 'End-effector error';
     readoutValue.textContent = windowRms((p) => p.eePosErrMm).toFixed(2);
@@ -1896,6 +1923,7 @@ function updateGlassReadout(tel) {
   const hasGlass = currentDemoId === 0 || currentDemoId === 1;
   readoutExtra.classList.toggle('hidden', !hasGlass);
   if (!hasGlass) return;
+  rxBase.textContent = `${windowRms((p) => p.baseDispMm).toFixed(0)} mm`;
   const tilt = tel.glassTiltDeg || 0;
   const tipped = tilt > 25;
   // Wine surface: peak tilt relative to the glass over the last 1 s (first sloshing mode)
@@ -1929,6 +1957,9 @@ function updateGlassReadout(tel) {
   rxNote.textContent = `Slip ${(tel.glassSlipMm || 0).toFixed(2)} mm · tilt ${tilt.toFixed(2)}°`;
 }
 const metricGrid = document.getElementById('metricGrid');
+const chart0 = document.getElementById('chart0');
+const chart0Block = document.getElementById('chart0Block');
+const chart0Legend = document.getElementById('chart0Legend');
 const chart1 = document.getElementById('chart1');
 const chart2 = document.getElementById('chart2');
 const chart1Title = document.getElementById('chart1Title');
@@ -2052,10 +2083,13 @@ function drawLineChart(canvasEl, seriesList, opts = {}) {
       ctx.stroke();
     }
     ctx.restore();
+  } else if (opts.ticks) {
+    for (const t of opts.ticks) ctx.fillText(t.label, padL - 4, Math.max(padT + 7, Math.min(padT + ph + 1, mapY(t.value) + 3)));
   } else {
-    ctx.fillText(ymax.toFixed(1), padL - 4, padT + 7);
-    ctx.fillText(((ymax + ymin) * 0.5).toFixed(1), padL - 4, padT + ph * 0.5 + 3);
-    ctx.fillText(ymin.toFixed(1), padL - 4, padT + ph + 1);
+    const nd = opts.tickDigits ?? 1;
+    ctx.fillText(ymax.toFixed(nd), padL - 4, padT + 7);
+    ctx.fillText(((ymax + ymin) * 0.5).toFixed(nd), padL - 4, padT + ph * 0.5 + 3);
+    ctx.fillText(ymin.toFixed(nd), padL - 4, padT + ph + 1);
   }
 
   // X-axis time window labels
@@ -2154,9 +2188,30 @@ function drawTorqueBars(canvasEl, tauJ) {
   ctx.textAlign = 'left';
 }
 
-function updateHudAndPlots(tel, rtf) {
-  if (tel.time < lastTelemetryTime - 0.05) history = [];
+// Plot channels derived from the telemetry of a run:
+//  - baseDispMm: distance of the arm base (link0) from where it was when the run started;
+//  - pendulumTurnDeg: the pendulum angle without the +/-180 deg jump (upright at every multiple of 360).
+let baseStart = null;
+let pendulumTurn = null;
+function deriveChannels(tel, bodyXpos) {
+  if (link0BodyId >= 0 && bodyXpos) {
+    const p = bodyXpos.subarray(3 * link0BodyId, 3 * link0BodyId + 3);
+    baseStart ??= Float64Array.from(p);
+    tel.baseDispMm = 1000 * Math.hypot(p[0] - baseStart[0], p[1] - baseStart[1], p[2] - baseStart[2]);
+  }
+  const a = Number(tel.pendulumAngleDeg) || 0;
+  pendulumTurn = pendulumTurn === null ? a : pendulumTurn + ((((a - pendulumTurn) % 360) + 540) % 360) - 180;
+  tel.pendulumTurnDeg = pendulumTurn;
+}
+
+function updateHudAndPlots(tel, rtf, bodyXpos) {
+  if (!history.length || tel.time < lastTelemetryTime - 0.05) {
+    history = [];
+    baseStart = null;
+    pendulumTurn = null;
+  }
   lastTelemetryTime = tel.time;
+  deriveChannels(tel, bodyXpos);
   history.push(tel);
   if (history.length > HISTORY_LEN) history.shift();
 
@@ -2192,7 +2247,7 @@ function updateHudAndPlots(tel, rtf) {
       ['Max torque', `${tel.maxTorqueNm.toFixed(1)} N&middot;m`],
       ['QP residual', tel.qpResidual >= 0 ? tel.qpResidual.toExponential(1) : 'fallback'],
     ];
-    chart1Title.textContent = 'End-effector error (mm)';
+    chart1Title.textContent = 'End-effector error, zoomed in (mm)';
     chart1Legend.innerHTML = legend([[C_MAIN, 'Error'], [C_STAT, 'RMSE', true]]);
     series = [
       { color: C_MAIN, tag: '', digits: 2, get: (p) => p.eePosErrMm },
@@ -2207,14 +2262,9 @@ function updateHudAndPlots(tel, rtf) {
       ['Max torque', `${tel.maxTorqueNm.toFixed(1)} N&middot;m`],
     ];
     chart1Title.textContent = 'Pendulum angle from upright (deg)';
-    chart1Legend.innerHTML = legend([[C_MAIN, 'Angle'], [ink(0.16), '±10° band']]);
-    series = [{ color: C_MAIN, tag: '', digits: 1, breakJump: 180, get: (p) => p.pendulumAngleDeg }];
-    chartOpts = {
-      yRange: [-180, 180],
-      unit: 'deg',
-      bands: [{ min: -10, max: 10, color: ink(0.05) }],
-      guides: [{ value: 0, color: ink(0.28) }],
-    };
+    chart1Legend.innerHTML = legend([[C_MAIN, 'Angle'], [ink(0.16), 'Upright ±10°']]);
+    series = [{ color: C_MAIN, tag: '', digits: 1, get: (p) => p.pendulumTurnDeg, raw: (p) => p.pendulumAngleDeg }];
+    chartOpts = pendulumAxis();
   } else if (currentDemoId === 5) {
     boxes = [
       ['Base sway', `${(tel.beamTipDispMm || 0).toFixed(2)} mm`],
@@ -2239,10 +2289,10 @@ function updateHudAndPlots(tel, rtf) {
       ['Status', tel.dockingSeated ? 'Seated' : 'Aligning'],
       ['Max torque', `${tel.maxTorqueNm.toFixed(1)} N&middot;m`],
     ];
-    chart1Title.textContent = 'Docking gap (mm) and contact force (N)';
+    chart1Title.textContent = 'Gap to seat (mm) and contact force (N)';
     chart1Legend.innerHTML = legend([[C_MAIN, 'Gap'], [C_SIGNAL, 'Force']]);
     series = [
-      { color: C_MAIN, tag: '', digits: 2, get: (p) => p.dockingGapMm },
+      { color: C_MAIN, tag: '', digits: 2, get: (p) => Math.max(0, p.dockingGapMm) },
       { color: C_SIGNAL, tag: '', digits: 2, width: 1.3, get: (p) => p.dockingForceN },
     ];
     chartOpts = {
@@ -2258,8 +2308,42 @@ function updateHudAndPlots(tel, rtf) {
       .join('');
     drawTorqueBars(chart2, tel.tauJ || []);
   }
+  // Same scale for both: how far the base moves against how far the end effector is off.
+  const showBase = currentDemoId === 0 || currentDemoId === 1;
+  chart0Block.classList.toggle('hidden', !showBase);
+  if (showBase) {
+    chart0Legend.innerHTML = legend([[C_SIGNAL, 'Base displacement'], [C_MAIN, 'End-effector error']]);
+    drawLineChart(chart0, [
+      { color: C_SIGNAL, digits: 0, width: 1.3, get: (p) => p.baseDispMm ?? null },
+      { color: C_MAIN, digits: 1, width: 2, get: (p) => p.eePosErrMm },
+    ], { nonNegative: true, includeZero: true, tickDigits: 0 });
+  }
   drawLineChart(chart1, series, chartOpts);
   updateTeleopHud(tel);
+}
+
+// Whole half turns around the plotted angles, so the curve is continuous however often the pendulum goes round.
+function pendulumAxis() {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of history) {
+    lo = Math.min(lo, p.pendulumTurnDeg);
+    hi = Math.max(hi, p.pendulumTurnDeg);
+  }
+  lo = Math.floor(lo / 180) * 180;
+  hi = Math.max(lo + 180, Math.ceil(hi / 180) * 180);
+  // Keep at least one full turn in view, with the current half turn inside it.
+  if (hi - lo < 360) (lo / 180) % 2 === 0 ? (lo -= 180) : (hi += 180);
+  const ticks = [];
+  const bands = [];
+  const guides = [];
+  for (let v = lo; v <= hi; v += 180) {
+    const up = (v / 180) % 2 === 0;
+    ticks.push({ value: v, label: up ? 'up' : 'down' });
+    guides.push({ value: v, color: ink(up ? 0.28 : 0.12) });
+    if (up) bands.push({ min: v - 10, max: v + 10, color: ink(0.07) });
+  }
+  return { yRange: [lo, hi], ticks, bands, guides };
 }
 
 // --- UI State & Worker Bridge ---
@@ -2365,6 +2449,9 @@ function captureTelemetry(tel) {
   const pick = (t) => ({
     time: t.time,
     eePosErrMm: t.eePosErrMm,
+    baseDispMm: t.baseDispMm,
+    beamTipDispMm: t.beamTipDispMm,
+    dockingForceN: t.dockingForceN,
     pendulumAngleDeg: t.pendulumAngleDeg,
     dockingGapMm: t.dockingGapMm,
     dockingSeated: t.dockingSeated,
@@ -3160,7 +3247,9 @@ function selectDemo(id, extraOverrides = null) {
   document.getElementById('demoTitle').textContent = DEMO_META[resolvedId].title;
   document.getElementById('demoDesc').textContent = DEMO_META[resolvedId].desc;
   loadingText.textContent = `Loading ${DEMO_META[resolvedId].title}…`;
+  syncPushTexts();
   loadPoster.style.backgroundImage = `url(./posters/demo-${resolvedId}.jpg)`;
+  trackDownloads(resolvedId);
   loadingBanner.classList.remove('hidden');
   endPush();
 
@@ -3179,13 +3268,16 @@ function selectDemo(id, extraOverrides = null) {
 worker.onmessage = async (e) => {
   const msg = e.data;
   if (msg.type === 'progress') {
-    updateDownloadProgress(msg.key, msg.loaded, msg.total);
+    noteDownload(msg.path, msg.loaded, msg.done);
   } else if (msg.type === 'status') {
     if (msg.loadId !== undefined && msg.loadId !== activeLoadId) return;
     loadingText.textContent = msg.text;
   } else if (msg.type === 'sceneLoaded') {
     if (msg.loadId !== activeLoadId) return;
-    if (!assetsReady) await ensureVisualAssets();
+    if (!assetsReady) {
+      loadingText.textContent = 'Loading 3D models…';
+      await ensureVisualAssets();
+    }
     if (msg.loadId !== activeLoadId) return;
     currentParams = msg.params;
     sceneAligned = !!msg.aligned;
@@ -3212,8 +3304,12 @@ worker.onmessage = async (e) => {
       const cam = DEMO_META[currentDemoId].cam;
       applyCamera(fitCameraToViewport(cam), cam.preset || null, useSmooth);
     }
-    if (!hasRenderedFirstScene) setTimeout(maybeStartTour, 1400);
+    if (!hasRenderedFirstScene) {
+      if (tourPending()) setTimeout(maybeStartTour, 1400);
+      else startPushHint();
+    }
     hasRenderedFirstScene = true;
+    showDownloadProgress(true);
     loadingBanner.classList.add('hidden');
     worker.postMessage({ type: 'beginSim', loadId: msg.loadId });
     if (captureMode) {
@@ -3261,7 +3357,18 @@ function setPushMode(on) {
   viewportWrap.classList.toggle('push-mode', on);
 }
 btnPushMode.onclick = () => setPushMode(!pushMode);
-setTimeout(() => pushHint.classList.add('gone'), 9000);
+
+// What can be pushed differs between the demos. The hint shows for 9 s once the first scene is up; the
+// first-visit tour says the same, so it takes the hint's place.
+function syncPushTexts() {
+  const what = DEMO_META[currentDemoId].push;
+  document.getElementById('pushHintWhat').textContent = what;
+  btnPushMode.title = `Drag ${what} to push it (or hold Ctrl / ⌘ and drag)`;
+}
+function startPushHint() {
+  pushHint.classList.remove('gone');
+  setTimeout(() => pushHint.classList.add('gone'), 9000);
+}
 
 function rayFromEvent(ev) {
   const r = canvas.getBoundingClientRect();
@@ -3466,16 +3573,24 @@ const tourText = document.getElementById('tourText');
 const tourStepEl = document.getElementById('tourStep');
 const tourNext = document.getElementById('tourNext');
 const tourSkip = document.getElementById('tourSkip');
+const TOUR_GLASS = 'Live numbers: end-effector error, how far the base has moved, how much of its friction the free-standing glass uses, and how far the wine surface tilts.';
+const TOUR_READOUT = {
+  0: TOUR_GLASS,
+  1: TOUR_GLASS,
+  2: 'Live number: the pendulum angle from upright. Below it, what the controller is doing.',
+  4: 'Live number: how far the plug still is from its seat.',
+  5: 'Live numbers: end-effector error, and how far the beam sways under the arm.',
+};
 const TOUR_STEPS = [
   {
     anchor: '#btnPushMode',
-    text: IS_SMALL_TOUCH
-      ? 'Push the glass or the arm yourself: turn on <b>Push</b> (hand icon) and drag it.'
-      : 'Push the glass or the arm yourself: turn on <b>Push</b> and drag, or hold Ctrl / &#8984; and drag.',
+    text: () => (IS_SMALL_TOUCH
+      ? `Push ${DEMO_META[currentDemoId].push} yourself: turn on <b>Push</b> (hand icon) and drag.`
+      : `Push ${DEMO_META[currentDemoId].push} yourself: turn on <b>Push</b> and drag, or hold Ctrl / &#8984; and drag.`),
   },
   {
     anchor: '#readout',
-    text: 'Live numbers: end-effector error, how much of its friction the free-standing glass uses, and how far the wine surface tilts.',
+    text: () => TOUR_READOUT[currentDemoId],
   },
 ];
 let tourIdx = -1;
@@ -3522,7 +3637,7 @@ function showTourStep(i) {
     endTour();
     return;
   }
-  tourText.innerHTML = tourSteps[i].text;
+  tourText.innerHTML = tourSteps[i].text();
   tourStepEl.textContent = `${i + 1} / ${tourSteps.length}`;
   tourNext.textContent = i === tourSteps.length - 1 ? 'Done' : 'Next';
   tourEl.classList.remove('hidden');
@@ -3539,14 +3654,18 @@ function endTour() {
   }
 }
 
-function maybeStartTour() {
+function tourPending() {
   let seen = false;
   try {
     seen = localStorage.getItem(TOUR_KEY) === '1';
   } catch {
     seen = true;
   }
-  if (seen || new URLSearchParams(window.location.search).get('tour') === '0' || navigator.webdriver) return;
+  return !(seen || new URLSearchParams(window.location.search).get('tour') === '0' || navigator.webdriver);
+}
+
+function maybeStartTour() {
+  if (!tourPending()) return;
   tourSteps = TOUR_STEPS.filter((st) => anchorRect(st.anchor));
   if (tourSteps.length) showTourStep(0);
 }

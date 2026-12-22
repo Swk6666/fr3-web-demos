@@ -19,11 +19,20 @@
       }
     }
   </script>
+  <!-- Fetch the modules together instead of discovering them one import at a time -->
+  <link rel="modulepreload" href="./main.js" />
+  <link rel="modulepreload" href="./asset_manifest.js" />
+  <link rel="modulepreload" href="./vendor/three/three.module.js" />
+  <link rel="modulepreload" href="./vendor/three/addons/controls/OrbitControls.js" />
+  <link rel="modulepreload" href="./vendor/three/addons/loaders/GLTFLoader.js" />
+  <link rel="modulepreload" href="./vendor/three/addons/loaders/DRACOLoader.js" />
+  <link rel="modulepreload" href="./vendor/three/addons/loaders/RGBELoader.js" />
+  <link rel="modulepreload" href="./vendor/three/addons/utils/BufferGeometryUtils.js" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
     <header class="topbar">
-      <a class="brand" href="../" title="Back to project page"><span class="brand-back" aria-hidden="true">‹</span>DEER-WBC</a>
+      <a class="brand" href="../" title="Back to project page"><span class="brand-back" aria-hidden="true">‹</span><span class="brand-name">DEER-WBC</span></a>
       <nav class="demo-tabs" id="demoTabs">
         <button class="demo-tab active" data-demo="0">Still Wine</button>
         <button class="demo-tab" data-demo="1">Tracking</button>
@@ -51,6 +60,7 @@
         <div class="readout-value"><span id="readoutValue">–</span><span class="readout-unit" id="readoutUnit">mm</span></div>
         <div class="readout-sub" id="readoutSub">RMS over last 1 s</div>
         <div class="readout-extra hidden" id="readoutExtra">
+          <div class="rx-row" id="rxBaseRow"><span>Base displacement</span><span class="rx-val" id="rxBase">–</span></div>
           <div class="rx-row"><span>Glass friction used</span><span class="rx-val" id="rxFric">–</span></div>
           <div class="rx-bar"><div class="rx-fill" id="rxFill"></div></div>
           <div class="rx-note" id="rxNote">Held by friction only</div>
@@ -75,7 +85,7 @@
       </div>
       <div class="toast hidden" id="toast"></div>
 
-      <div class="push-hint" id="pushHint">Hold <kbd>Ctrl</kbd> / <kbd>&#8984;</kbd> and drag the glass or the arm to push it</div>
+      <div class="push-hint gone" id="pushHint">Hold <kbd>Ctrl</kbd> / <kbd>&#8984;</kbd> and drag <span id="pushHintWhat">the glass or the arm</span> to push it</div>
       <div class="force-label hidden" id="forceLabel">0.0 N</div>
 
       <div class="teleop-hud hidden" id="teleopHud">
@@ -156,7 +166,12 @@
       </section>
 
       <section class="card">
-        <h3 id="chart1Title">End-effector error (mm)</h3>
+        <div class="chart-block" id="chart0Block">
+          <h3>Base motion vs end-effector error (mm)</h3>
+          <canvas class="chart" id="chart0"></canvas>
+          <div class="chart-legend" id="chart0Legend"></div>
+        </div>
+        <h3 id="chart1Title">End-effector error, zoomed in (mm)</h3>
         <canvas class="chart" id="chart1"></canvas>
         <div class="chart-legend" id="chart1Legend"></div>
       </section>

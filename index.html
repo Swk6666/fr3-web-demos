@@ -144,7 +144,7 @@
     .cta:hover { text-decoration: none; background: var(--blue-hover); }
     .cta:active { transform: scale(.97); }
     .cta-link { font-size: 17px; }
-    .hero-meta { margin: 14px 0 0; font-size: 13px; color: var(--faint); }
+    .hero-meta { margin: 14px 0 0; font-size: 14px; color: var(--ink2); }
     .hero-stage { margin-top: 44px; padding-bottom: 44px; }
     .hero-media {
       position: relative; border-radius: 28px; overflow: hidden; background: var(--fill); aspect-ratio: 8 / 3;
@@ -157,33 +157,35 @@
     }
     .tag.ours { left: 16px; color: var(--blue); }
     .tag b { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .tag .sep { margin: 0 6px; opacity: .45; }
+    .tag .sep { margin: 0 6px; color: var(--ink2); }
+    .tag .from { color: var(--ink2); font-weight: 500; }
+    .vbtn {
+      position: absolute; right: 14px; bottom: 14px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center; color: var(--ink);
+      background: var(--chip-bg); -webkit-backdrop-filter: saturate(1.8) blur(12px); backdrop-filter: saturate(1.8) blur(12px);
+      box-shadow: 0 0 0 1px var(--nav-ring);
+    }
+    .vbtn svg { width: 14px; height: 14px; fill: currentColor; }
+    .vbtn .i-play, .vbtn.paused .i-pause { display: none; }
+    .vbtn.paused .i-play { display: block; }
     .caption { margin: 18px auto 0; max-width: 760px; font-size: 15px; color: var(--ink2); text-align: center; text-wrap: balance; }
-    .caption-note { margin: 6px auto 0; max-width: 760px; font-size: 12px; line-height: 1.45; color: var(--faint); text-align: center; text-wrap: balance; }
+    .caption-note { margin: 6px auto 0; max-width: 760px; font-size: 13px; line-height: 1.45; color: var(--ink2); text-align: center; text-wrap: balance; }
     .soon-line {
       display: flex; justify-content: center; align-items: center; gap: 8px; margin: 14px auto 0;
       font-size: 13px; color: var(--ink2);
     }
     .soon-line .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 
-    /* Demo track */
-    .headrow { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px 24px; }
+    /* Demos: one large card and four small ones; phones swipe through them (max-width: 734px below) */
     .lnk { font-size: 17px; white-space: nowrap; }
-    .track {
-      display: grid; grid-auto-flow: column; grid-auto-columns: min(372px, 82vw); gap: 20px;
-      margin-top: 44px; padding: 8px var(--edge, 0) 28px; overflow-x: auto; scroll-snap-type: x mandatory;
-      scroll-padding-inline: var(--edge, 0); scrollbar-width: none;
-      --edge: max(var(--gut), calc((100% - var(--wide)) / 2));
-      /* Fade the side that hides more cards (fade-l / fade-r follow the scroll position) */
-      --fl: 0px; --fr: 0px;
-      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
-      mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
-    }
-    .track.fade-l { --fl: 72px; }
-    .track.fade-r { --fr: 72px; }
-    .track::-webkit-scrollbar { display: none; }
+    .track { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 20px; margin-top: 44px; }
+    .hcard.big { grid-row: span 2; }
+    .hcard.big .thumb { flex: 1; aspect-ratio: auto; min-height: 320px; }
+    .hcard.big .body { flex: none; padding: 26px 30px 28px; }
+    .hcard.big h3 { font-size: 30px; }
+    .hcard.big p { font-size: 17px; }
     .hcard {
-      scroll-snap-align: start; display: flex; flex-direction: column; overflow: hidden;
+      display: flex; flex-direction: column; overflow: hidden; min-width: 0;
       background: var(--card); border-radius: 28px; color: var(--ink);
       box-shadow: 0 0 0 rgba(0, 0, 0, 0);
       transition: transform .5s var(--ease), box-shadow .5s var(--ease);
@@ -194,29 +196,22 @@
     .hcard:hover .thumb video { transform: scale(1.045); }
     .hcard .go i { display: inline-block; font-style: normal; transition: transform .35s var(--ease); }
     .hcard:hover .go i { transform: translateX(3px); }
-    .hcard .body { display: flex; flex-direction: column; flex: 1; padding: 24px 28px 26px; }
-    .hcard .num { font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .02em; }
-    .hcard h3 { font: 600 24px/1.17 var(--display); letter-spacing: -.015em; margin: 8px 0 10px; }
+    .hcard .body { display: flex; flex-direction: column; flex: 1; padding: 20px 24px 22px; }
+    .hcard .num { font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: .02em; }
+    .hcard h3 { font: 600 22px/1.17 var(--display); letter-spacing: -.015em; margin: 6px 0 8px; }
     .hcard p { margin: 0; flex: 1; font-size: 15px; line-height: 1.45; color: var(--ink2); }
-    .hcard .go { margin-top: 20px; color: var(--blue); font-size: 15px; }
-    .track-nav { display: flex; justify-content: flex-end; gap: 12px; }
-    .arrow {
-      width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fill); color: var(--ink);
-      display: inline-flex; align-items: center; justify-content: center; transition: background .2s;
-    }
-    .arrow:hover { background: var(--hair); }
-    .arrow:disabled { opacity: .35; cursor: default; }
-    .arrow svg { width: 14px; height: 14px; }
-    .track-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
-    .dots { display: flex; gap: 8px; align-items: center; }
+    .hcard .stat { flex: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 14px; text-wrap: balance; }
+    .hcard .stat b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .hcard .go { margin-top: 14px; color: var(--blue); font-size: 15px; }
+    .track-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 14px 40px; margin-top: 24px; }
+    .track-foot .fineprint { margin: 0; max-width: 760px; }
+    .dots { display: none; gap: 8px; align-items: center; }
     .dots button {
       width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--hair);
       transition: width .35s var(--ease), background .35s var(--ease);
     }
     .dots button:hover { background: var(--faint); }
     .dots button[aria-current=true] { width: 22px; background: var(--ink2); }
-    /* Touch screens swipe; the arrows are for pointers */
-    @media (hover: none) { .track-nav { display: none; } }
 
     /* Method */
     .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px; }
@@ -224,6 +219,13 @@
     .tile .k { font: 600 21px/1.24 var(--display); letter-spacing: -.01em; margin: 0 0 10px; }
     .tile p { margin: 0; font-size: 17px; line-height: 1.47; color: var(--ink2); }
     .tile p b { color: var(--ink); font-weight: 400; }
+    .tile { position: relative; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .5s var(--ease); }
+    .tile.on { box-shadow: inset 0 0 0 1.5px var(--blue); }
+    /* The heading is a button that covers the tile */
+    .tile .k button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; }
+    .tile .k button::after { content: ''; position: absolute; inset: 0; border-radius: 28px; }
+    .tile .k button:focus-visible { outline: none; }
+    .tile .k button:focus-visible::after { outline: 2px solid var(--blue); outline-offset: 3px; }
 
     /* In your browser: bento grid */
     .bento {
@@ -289,7 +291,7 @@
     .dg-box.key { stroke: var(--blue); stroke-width: 1.5; }
     .dg-t { font: 600 15px var(--text); fill: var(--ink); letter-spacing: -.01em; }
     .dg-s { font: 400 13px var(--text); fill: var(--ink2); }
-    .dg-l { font: 400 12px var(--text); fill: var(--faint); }
+    .dg-l { font: 400 13px var(--text); fill: var(--ink2); }
     .dg-line { fill: none; stroke: var(--faint); stroke-width: 1.4; }
     .dg-line.key { stroke: var(--blue); }
     .dg-head { fill: var(--faint); }
@@ -308,6 +310,11 @@
       opacity: 0; transition: opacity .8s ease 1.4s; animation: dg-flow 5s linear infinite;
     }
     .diagram.in .dg-flow { opacity: .9; }
+    /* Walk-through: data-step lights the parts of the diagram that belong to one numbered idea */
+    .diagram.ready .dg-n, .diagram.ready .dg-a { transition: opacity .5s var(--ease); transition-delay: 0s; }
+    .diagram[data-step] .dg-n, .diagram[data-step] .dg-a { opacity: .22; }
+    .diagram[data-step] .dg-flow { opacity: 0; transition: opacity .3s ease; }
+    .diagram[data-step="1"] [data-s~="1"], .diagram[data-step="2"] [data-s~="2"], .diagram[data-step="3"] [data-s~="3"] { opacity: 1; }
     @keyframes dg-flow { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
     .tile .badge {
       display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px;
@@ -322,7 +329,7 @@
     .paper .later { margin: 16px 0 0; font-size: 14px; color: var(--ink2); }
 
     /* Footer */
-    footer { padding: 0 0 34px; font-size: 12px; color: var(--ink2); background: var(--band); }
+    footer { padding: 0 0 34px; font-size: 13px; color: var(--ink2); background: var(--band); }
     footer .wrap { border-top: 1px solid var(--hair); padding-top: 22px; }
     .foot-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px 28px; }
     .foot-brand { display: inline-flex; align-items: center; gap: 8px; font: 600 14px/1 var(--display); color: var(--ink); }
@@ -330,11 +337,14 @@
     .foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
     .foot-links a { color: var(--ink2); }
     .foot-links a:hover { color: var(--ink); text-decoration: none; }
-    .foot-note { margin: 14px 0 0; color: var(--faint); }
+    .foot-note { margin: 14px 0 0; }
 
     @media (max-width: 1068px) {
       .hx { font-size: 64px; }
       .hl-head { font-size: 48px; line-height: 1.08; }
+      .track { grid-template-columns: 1fr 1fr; }
+      .hcard.big { grid-row: auto; grid-column: 1 / -1; }
+      .hcard.big .thumb { flex: none; aspect-ratio: 2 / 1; min-height: 0; }
     }
     @media (max-width: 900px) {
       .tiles { grid-template-columns: 1fr; }
@@ -352,8 +362,29 @@
       .hero { padding-top: 100px; }
       .hero-title { font-size: 13px; }
       .caption { font-size: 14px; }
-      .track-foot { grid-template-columns: 1fr; justify-items: center; gap: 18px; }
-      .track-foot .lnk { order: 2; }
+      .track {
+        grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82vw; gap: 16px;
+        padding: 8px var(--gut) 24px; overflow-x: auto; scroll-snap-type: x mandatory;
+        scroll-padding-inline: var(--gut); scrollbar-width: none; width: 100%;
+        /* Fade the side that hides more cards (fade-l / fade-r follow the scroll position) */
+        --fl: 0px; --fr: 0px;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+      }
+      .track.fade-l { --fl: 40px; }
+      .track.fade-r { --fr: 40px; }
+      .track::-webkit-scrollbar { display: none; }
+      .hcard { scroll-snap-align: start; border-radius: 22px; }
+      .hcard.big { grid-column: auto; }
+      .hcard.big .thumb { aspect-ratio: 8 / 5; }
+      .hcard.big .body { flex: 1; padding: 20px 24px 22px; }
+      .hcard.big h3 { font-size: 22px; }
+      .hcard.big p { font-size: 15px; }
+      .hcard.big .stat { font-size: 14px; }
+      .track-foot { flex-direction: column; align-items: center; gap: 18px; margin-top: 0; text-align: center; }
+      .track-foot .fineprint { order: 3; }
+      .dots { display: flex; }
+      .vbtn { right: 10px; bottom: 10px; }
       .hx { font-size: 46px; line-height: 1.07; }
       .hero-sub { font-size: 19px; }
       .cta { height: 44px; padding: 0 22px; }
@@ -363,6 +394,7 @@
       .hero-media { border-radius: 18px; aspect-ratio: 4 / 3; }
       .tag { top: 10px; font-size: 12px; padding: 4px 10px; }
       .tag.ours { left: 10px; }
+      .tag .sep { margin: 0 3px; }
       .diagram { padding: 16px 12px 14px; border-radius: 18px; }
       .diagram .wide { display: none; }
       .diagram .tall { display: block; max-width: 420px; margin: 0 auto; }
@@ -389,7 +421,8 @@
       .dg-flow, .pulse .run { animation: none; }
       .pulse .run { stroke-dasharray: none; }
       .dg-flow { display: none; }
-      .hcard, .hcard .thumb video, .explore-menu, .cta { transition: none; }
+      .hcard, .hcard .thumb video, .explore-menu, .cta, .tile { transition: none; }
+      .diagram.ready .dg-n, .diagram.ready .dg-a { transition: none; }
     }
   </style>
 </head>
@@ -434,47 +467,48 @@
             data-wide="./media/hero.mp4" data-wide-poster="./media/hero.jpg"
             data-narrow="./media/hero_phone.mp4" data-narrow-poster="./media/hero_phone.jpg"
             aria-label="Free-standing glass of wine held by our controller while the base under the arm keeps moving"></video>
-          <span class="tag ours">DEER-WBC<span class="sep">·</span><b>1.1 mm</b></span>
+          <span class="tag ours"><span class="from">Base 67 mm</span><span class="sep">→</span><b>End effector 1.2 mm</b></span>
+          <button class="vbtn" id="heroToggle" type="button" aria-label="Pause the clip">
+            <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg>
+            <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l8 5-8 5z"/></svg>
+          </button>
         </div>
         <p class="caption rv">The base keeps moving. The free-standing glass of wine stays put.</p>
-        <p class="caption-note rv">End-effector position RMSE over the clip (t = 4–11.5 s, every video frame). Recorded in the in-browser simulator; the wine is simulated by its first sloshing mode, weight included.</p>
+        <p class="caption-note rv">Root mean square over the clip (t = 4–11.5 s, every video frame): displacement of the arm base from where it started, and end-effector position error. Recorded in the in-browser simulator; the wine is simulated by its first sloshing mode, weight included.</p>
         <p class="soon-line rv"><span class="dot" aria-hidden="true"></span>Real-robot videos are coming soon.</p>
       </div>
     </section>
 
     <section class="sec band" id="demos">
-      <div class="wrap headrow">
+      <div class="wrap">
         <h2 class="hl-head rv">Explore the demos.</h2>
-        <div class="track-nav rv">
-          <button class="arrow" id="trackPrev" type="button" aria-label="Previous demos"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button class="arrow" id="trackNext" type="button" aria-label="Next demos"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </div>
       </div>
-      <div class="track" id="demoTrack">
-        <a class="hcard" href="./three/?demo=0">
-          <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-0.jpg" data-src="./media/demo-0.mp4"></video></div>
-          <div class="body"><span class="num">01</span><h3>Still Wine.</h3><p>A free-standing wine glass stays level on a moving base.</p><span class="go">Launch <i>›</i></span></div>
+      <div class="wrap track" id="demoTrack">
+        <a class="hcard big" href="./three/?demo=0">
+          <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-0.jpg" data-src="./media/demo-0.mp4" data-tall="./media/demo-0-big.mp4" data-tall-poster="./media/demo-0-big.jpg"></video></div>
+          <div class="body"><span class="num">01</span><h3>Still Wine.</h3><p>A free-standing wine glass stays level on a moving base.</p><p class="stat"><b>1.3&nbsp;mm</b> error while the base moves <b>73&nbsp;mm</b></p><span class="go">Launch <i>›</i></span></div>
         </a>
         <a class="hcard" href="./three/?demo=1">
           <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-1.jpg" data-src="./media/demo-1.mp4"></video></div>
-          <div class="body"><span class="num">02</span><h3>Tracking.</h3><p>A vertical figure-8 and its circumscribed circle, traced under base motion.</p><span class="go">Launch <i>›</i></span></div>
+          <div class="body"><span class="num">02</span><h3>Tracking.</h3><p>A vertical figure-8 and its circumscribed circle, traced under base motion.</p><p class="stat"><b>1.6&nbsp;mm</b> error while the base moves <b>71&nbsp;mm</b></p><span class="go">Launch <i>›</i></span></div>
         </a>
         <a class="hcard" href="./three/?demo=2">
           <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-2.jpg" data-src="./media/demo-2.mp4"></video></div>
-          <div class="body"><span class="num">03</span><h3>Cart-Pole.</h3><p>Swing-up and balance of a pendulum on the end effector.</p><span class="go">Launch <i>›</i></span></div>
+          <div class="body"><span class="num">03</span><h3>Cart-Pole.</h3><p>Swing-up and balance of a pendulum on the end effector.</p><p class="stat">Upright <b>7.4&nbsp;s</b> after the swing-up starts</p><span class="go">Launch <i>›</i></span></div>
         </a>
         <a class="hcard" href="./three/?demo=4">
           <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-4.jpg" data-src="./media/demo-4.mp4"></video></div>
-          <div class="body"><span class="num">04</span><h3>Docking.</h3><p>Compliant mating with a docking station on a moving base.</p><span class="go">Launch <i>›</i></span></div>
+          <div class="body"><span class="num">04</span><h3>Docking.</h3><p>Compliant mating with a docking station on a moving base.</p><p class="stat">Seated with at most <b>2.2&nbsp;N</b> of contact force</p><span class="go">Launch <i>›</i></span></div>
         </a>
         <a class="hcard" href="./three/?demo=5">
           <div class="thumb"><video muted loop playsinline preload="none" poster="./media/demo-5.jpg" data-src="./media/demo-5.mp4"></video></div>
-          <div class="body"><span class="num">05</span><h3>Flexible Beam.</h3><p>Two-way coupling with a 3.5 m cantilever beam.</p><span class="go">Launch <i>›</i></span></div>
+          <div class="body"><span class="num">05</span><h3>Flexible Beam.</h3><p>Two-way coupling with a 3.5 m cantilever beam.</p><p class="stat"><b>2.7&nbsp;mm</b> error while the base sways <b>8&nbsp;mm</b></p><span class="go">Launch <i>›</i></span></div>
         </a>
       </div>
       <div class="wrap track-foot">
-        <a class="lnk rv" href="./three/">Open the simulator ›</a>
+        <p class="fineprint rv">Simulation, measured over the clips shown: root-mean-square position error of the end effector, and root-mean-square displacement of the arm base from where it started.</p>
         <div class="dots" id="trackDots" role="group" aria-label="Demo cards"></div>
+        <a class="lnk rv" href="./three/">Open the simulator ›</a>
       </div>
     </section>
 
@@ -482,50 +516,50 @@
       <div class="wrap">
         <h2 class="hl-head rv">How it works.</h2>
         <p class="lede rv">The whole-body dynamics are written from the end effector, so the controller needs <b>only end-effector sensing</b> and no measurement of the moving base.</p>
-        <figure class="diagram rv">
+        <figure class="diagram rv" id="diagram">
           <svg class="wide" viewBox="-2 30 1124 336" role="img" aria-label="Simplified system overview: end-effector sensing, ESKF task state, SE(3) impedance reference, whole-body QP, arm on a moving base, and dual-channel compensation">
             <defs><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0,0 L10,5 L0,10 z"/></marker><marker id="abw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head key" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-            <path class="dg-line dg-a" style="--i:1" d="M188,170 H230" marker-end="url(#ahw)"/>
-            <path class="dg-line dg-a" style="--i:2" d="M422,170 H464" marker-end="url(#ahw)"/>
-            <path class="dg-line dg-a" style="--i:3" d="M656,170 H698" marker-end="url(#ahw)"/>
-            <g class="dg-a" style="--i:4"><path class="dg-line" d="M890,170 H932" marker-end="url(#ahw)"/><text class="dg-l" x="911" y="192" text-anchor="middle">1 kHz</text></g>
-            <g class="dg-a" style="--i:5"><path class="dg-line" d="M1028,120 V58 H92 V116" marker-end="url(#ahw)"/><text class="dg-l" x="560" y="48" text-anchor="middle">End-effector pose and IMU (no sensor on the moving base)</text></g>
-            <g class="dg-a" style="--i:5"><path class="dg-line" d="M1028,224 V256" marker-end="url(#ahw)"/><text class="dg-l" x="1038" y="246">q, q̇, τ</text></g>
-            <g class="dg-a" style="--i:7"><path class="dg-line key" d="M794,262 V228" marker-end="url(#abw)"/><text class="dg-l" x="804" y="250">compensation</text></g>
+            <path class="dg-line dg-a" data-s="1" style="--i:1" d="M188,170 H230" marker-end="url(#ahw)"/>
+            <path class="dg-line dg-a" data-s="2" style="--i:2" d="M422,170 H464" marker-end="url(#ahw)"/>
+            <path class="dg-line dg-a" data-s="2" style="--i:3" d="M656,170 H698" marker-end="url(#ahw)"/>
+            <g class="dg-a" data-s="2" style="--i:4"><path class="dg-line" d="M890,170 H932" marker-end="url(#ahw)"/><text class="dg-l" x="911" y="192" text-anchor="middle">1 kHz</text></g>
+            <g class="dg-a" data-s="1" style="--i:5"><path class="dg-line" d="M1028,120 V58 H92 V116" marker-end="url(#ahw)"/><text class="dg-l" x="560" y="48" text-anchor="middle">End-effector pose and IMU (no sensor on the moving base)</text></g>
+            <g class="dg-a" data-s="3" style="--i:5"><path class="dg-line" d="M1028,224 V256" marker-end="url(#ahw)"/><text class="dg-l" x="1038" y="246">q, q̇, τ</text></g>
+            <g class="dg-a" data-s="3" style="--i:7"><path class="dg-line key" d="M794,262 V228" marker-end="url(#abw)"/><text class="dg-l" x="804" y="250">compensation</text></g>
             <path class="dg-flow" pathLength="100" d="M92,170 H1028 V58 H92 Z"/>
-            <g class="dg-n" style="--i:0">
+            <g class="dg-n" data-s="1" style="--i:0">
               <rect class="dg-box" x="0" y="120" width="184" height="100" rx="16"/>
               <text class="dg-t" x="18" y="156">End-effector sensing</text>
               <text class="dg-s" x="18" y="178">Pose and IMU</text>
               <text class="dg-s" x="18" y="196">at the end effector</text>
             </g>
-            <g class="dg-n" style="--i:1">
+            <g class="dg-n" data-s="1" style="--i:1">
               <rect class="dg-box key" x="234" y="120" width="184" height="100" rx="16"/>
               <text class="dg-t" x="252" y="156">Task state</text>
               <text class="dg-s" x="252" y="178">Asynchronous ESKF</text>
               <text class="dg-s" x="252" y="196">with delay replay</text>
               <circle class="dg-num" cx="396" cy="142" r="11"/><text class="dg-num-t" x="396" y="146" text-anchor="middle">1</text>
             </g>
-            <g class="dg-n" style="--i:2">
+            <g class="dg-n" data-s="2" style="--i:2">
               <rect class="dg-box" x="468" y="120" width="184" height="100" rx="16"/>
               <text class="dg-t" x="486" y="156">Task reference</text>
               <text class="dg-s" x="486" y="178">SE(3) impedance,</text>
               <text class="dg-s" x="486" y="196">complementary damping</text>
             </g>
-            <g class="dg-n" style="--i:3">
+            <g class="dg-n" data-s="2 3" style="--i:3">
               <rect class="dg-box key" x="702" y="120" width="184" height="100" rx="16"/>
               <text class="dg-t" x="720" y="156">Whole-body QP</text>
               <text class="dg-s" x="720" y="178">Inverse dynamics with</text>
               <text class="dg-s" x="720" y="196">joint and torque limits</text>
               <circle class="dg-num" cx="864" cy="142" r="11"/><text class="dg-num-t" x="864" y="146" text-anchor="middle">2</text>
             </g>
-            <g class="dg-n" style="--i:4">
+            <g class="dg-n" data-s="3" style="--i:4">
               <rect class="dg-box plant" x="936" y="120" width="184" height="100" rx="16"/>
               <text class="dg-t" x="954" y="156">Arm on a moving base</text>
               <text class="dg-s" x="954" y="178">Torque-sensing arm,</text>
               <text class="dg-s" x="954" y="196">base never measured</text>
             </g>
-            <g class="dg-n" style="--i:6">
+            <g class="dg-n" data-s="3" style="--i:6">
               <rect class="dg-box key" x="702" y="262" width="418" height="100" rx="16"/>
               <text class="dg-t" x="720" y="298">Dual-channel compensation</text>
               <text class="dg-s" x="720" y="320">Upstream: learned friction model (GRU)</text>
@@ -535,42 +569,42 @@
           </svg>
           <svg class="tall" viewBox="0 26 400 716" role="img" aria-label="Simplified system overview">
             <defs><marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0,0 L10,5 L0,10 z"/></marker><marker id="abt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head key" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-            <path class="dg-line dg-a" style="--i:1" d="M200,127 V153" marker-end="url(#aht)"/>
-            <path class="dg-line dg-a" style="--i:2" d="M200,243 V269" marker-end="url(#aht)"/>
-            <path class="dg-line dg-a" style="--i:3" d="M200,359 V385" marker-end="url(#aht)"/>
-            <g class="dg-a" style="--i:4"><path class="dg-line" d="M200,475 V501" marker-end="url(#aht)"/><text class="dg-l" x="210" y="492">1 kHz</text></g>
-            <g class="dg-a" style="--i:5"><path class="dg-line" d="M200,591 V630" marker-end="url(#aht)"/><text class="dg-l" x="210" y="615">q, q̇, τ</text></g>
-            <g class="dg-a" style="--i:5"><path class="dg-line" d="M40,546 H16 V82 H34" marker-end="url(#aht)"/><text class="dg-l" transform="translate(11 314) rotate(-90)" text-anchor="middle">end-effector pose and IMU</text></g>
-            <path class="dg-line key dg-a" style="--i:7" d="M360,684 H384 V430 H366" marker-end="url(#abt)"/>
+            <path class="dg-line dg-a" data-s="1" style="--i:1" d="M200,127 V153" marker-end="url(#aht)"/>
+            <path class="dg-line dg-a" data-s="2" style="--i:2" d="M200,243 V269" marker-end="url(#aht)"/>
+            <path class="dg-line dg-a" data-s="2" style="--i:3" d="M200,359 V385" marker-end="url(#aht)"/>
+            <g class="dg-a" data-s="2" style="--i:4"><path class="dg-line" d="M200,475 V501" marker-end="url(#aht)"/><text class="dg-l" x="210" y="492">1 kHz</text></g>
+            <g class="dg-a" data-s="3" style="--i:5"><path class="dg-line" d="M200,591 V630" marker-end="url(#aht)"/><text class="dg-l" x="210" y="615">q, q̇, τ</text></g>
+            <g class="dg-a" data-s="1" style="--i:5"><path class="dg-line" d="M40,546 H16 V82 H34" marker-end="url(#aht)"/><text class="dg-l" transform="translate(11 314) rotate(-90)" text-anchor="middle">end-effector pose and IMU</text></g>
+            <path class="dg-line key dg-a" data-s="3" style="--i:7" d="M360,684 H384 V430 H366" marker-end="url(#abt)"/>
             <path class="dg-flow" pathLength="100" d="M200,82 V546 H16 V82 Z"/>
-            <g class="dg-n" style="--i:0">
+            <g class="dg-n" data-s="1" style="--i:0">
               <rect class="dg-box" x="40" y="40" width="320" height="84" rx="16"/>
               <text class="dg-t" x="58" y="74">End-effector sensing</text>
               <text class="dg-s" x="58" y="98">Pose and IMU at the end effector</text>
             </g>
-            <g class="dg-n" style="--i:1">
+            <g class="dg-n" data-s="1" style="--i:1">
               <rect class="dg-box key" x="40" y="156" width="320" height="84" rx="16"/>
               <text class="dg-t" x="58" y="190">Task state</text>
               <text class="dg-s" x="58" y="214">Asynchronous ESKF with delay replay</text>
               <circle class="dg-num" cx="338" cy="178" r="11"/><text class="dg-num-t" x="338" y="182" text-anchor="middle">1</text>
             </g>
-            <g class="dg-n" style="--i:2">
+            <g class="dg-n" data-s="2" style="--i:2">
               <rect class="dg-box" x="40" y="272" width="320" height="84" rx="16"/>
               <text class="dg-t" x="58" y="306">Task reference</text>
               <text class="dg-s" x="58" y="330">SE(3) impedance, complementary damping</text>
             </g>
-            <g class="dg-n" style="--i:3">
+            <g class="dg-n" data-s="2 3" style="--i:3">
               <rect class="dg-box key" x="40" y="388" width="320" height="84" rx="16"/>
               <text class="dg-t" x="58" y="422">Whole-body QP</text>
               <text class="dg-s" x="58" y="446">Inverse dynamics, joint and torque limits</text>
               <circle class="dg-num" cx="338" cy="410" r="11"/><text class="dg-num-t" x="338" y="414" text-anchor="middle">2</text>
             </g>
-            <g class="dg-n" style="--i:4">
+            <g class="dg-n" data-s="3" style="--i:4">
               <rect class="dg-box plant" x="40" y="504" width="320" height="84" rx="16"/>
               <text class="dg-t" x="58" y="538">Arm on a moving base</text>
               <text class="dg-s" x="58" y="562">Torque-sensing arm, base never measured</text>
             </g>
-            <g class="dg-n" style="--i:6">
+            <g class="dg-n" data-s="3" style="--i:6">
               <rect class="dg-box key" x="40" y="636" width="320" height="96" rx="16"/>
               <text class="dg-t" x="58" y="670">Dual-channel compensation</text>
               <text class="dg-s" x="58" y="694">Upstream: learned friction (GRU)</text>
@@ -581,16 +615,16 @@
           <figcaption><a href="./media/framework.webp" target="_blank" rel="noopener">Full system figure from the paper ›</a></figcaption>
         </figure>
         <div class="tiles">
-          <article class="tile rv">
-            <h3 class="k"><span class="badge">1</span>End-effector-rooted sensing</h3>
+          <article class="tile rv" data-step="1">
+            <h3 class="k"><button type="button" aria-pressed="false"><span class="badge">1</span>End-effector-rooted sensing</button></h3>
             <p>An asynchronous error-state Kalman filter fuses <b>end-effector pose and IMU</b> into the task state, with lag-free delay replay.</p>
           </article>
-          <article class="tile rv">
-            <h3 class="k"><span class="badge">2</span>One constrained QP</h3>
+          <article class="tile rv" data-step="2">
+            <h3 class="k"><button type="button" aria-pressed="false"><span class="badge">2</span>One constrained QP</button></h3>
             <p>An SE(3) impedance reference with complementary damping is realized by <b>a single inverse-dynamics QP</b> with joint-safety and actuator limits.</p>
           </article>
-          <article class="tile rv">
-            <h3 class="k"><span class="badge">3</span>Dual-channel compensation</h3>
+          <article class="tile rv" data-step="3">
+            <h3 class="k"><button type="button" aria-pressed="false"><span class="badge">3</span>Dual-channel compensation</button></h3>
             <p>An upstream <b>learned friction model</b> and a downstream <b>momentum observer</b> absorb actuator-side and unknown base-side disturbances.</p>
           </article>
         </div>
@@ -656,6 +690,9 @@
         <p class="authors rv">Anonymous Authors</p>
         <div class="btns rv"><a class="cta" href="./three/">Try the live demo</a></div>
         <p class="later rv">Paper, code and BibTeX will be linked here after review.</p>
+        <!-- public-only -->
+        <p class="later rv"><a href="https://swk6666.github.io/fr3-dual-arm-demos/">Two arms, one object: see the dual-arm project page ›</a></p>
+        <!-- /public-only -->
       </div>
     </section>
   </main>
@@ -669,6 +706,9 @@
           <a href="#demos">Demos</a>
           <a href="#method">Method</a>
           <a href="#faq">FAQ</a>
+          <!-- public-only -->
+          <a href="https://swk6666.github.io/fr3-dual-arm-demos/">Dual-arm page</a>
+          <!-- /public-only -->
           <a href="#top">Back to top ↑</a>
         </nav>
       </div>
@@ -682,27 +722,49 @@
       const hasIO = 'IntersectionObserver' in window;
       const EASE = 'cubic-bezier(.28, .11, .32, 1)';
 
-      // Hero: the wide clip, or its centre 4:3 crop on phones; swap (keeping the time) when the width
-      // crosses the breakpoint, so a resized or rotated window never shows the other framing cropped.
+      // Every clip has a dark-studio twin (name-dark.ext) for the dark theme.
+      const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+      const themed = (url) => (darkMQ.matches ? url.replace(/(\.\w+)$/, '-dark$1') : url);
+      const onChange = (mq, fn) => (mq.addEventListener ? mq.addEventListener('change', fn) : mq.addListener(fn));
+
+      // Hero: the wide clip, or its centre 4:3 crop on phones; swap (keeping the time) when the width crosses
+      // the breakpoint or the theme changes, so a resized or rotated window never shows the other framing cropped.
+      // With reduced motion the poster stays until the play button is pressed.
       const hero = document.getElementById('heroVideo');
+      const heroToggle = document.getElementById('heroToggle');
       if (hero) {
+        let wantPlay = !reduce;
+        if (reduce) hero.removeAttribute('autoplay');
+        const play = () => { if (wantPlay) hero.play().catch(() => {}); };
         const mq = window.matchMedia('(max-width: 734px)');
         const pick = () => {
           const narrow = mq.matches;
-          const src = narrow ? hero.dataset.narrow : hero.dataset.wide;
+          const src = themed(narrow ? hero.dataset.narrow : hero.dataset.wide);
           if (hero.getAttribute('src') === src) return;
           const t = hero.currentTime || 0;
-          hero.poster = narrow ? hero.dataset.narrowPoster : hero.dataset.widePoster;
+          hero.poster = themed(narrow ? hero.dataset.narrowPoster : hero.dataset.widePoster);
           hero.src = src;
           if (t > 0) {
             hero.addEventListener('loadedmetadata', () => {
               try { hero.currentTime = t % (hero.duration || Infinity); } catch (e) { /* keep 0 */ }
             }, { once: true });
           }
-          hero.play().catch(() => {});
+          play();
         };
         pick();
-        if (mq.addEventListener) mq.addEventListener('change', pick); else mq.addListener(pick);
+        onChange(mq, pick);
+        onChange(darkMQ, pick);
+        const syncToggle = () => {
+          heroToggle.classList.toggle('paused', hero.paused);
+          heroToggle.setAttribute('aria-label', hero.paused ? 'Play the clip' : 'Pause the clip');
+        };
+        heroToggle.addEventListener('click', () => {
+          wantPlay = hero.paused;
+          if (wantPlay) play(); else hero.pause();
+        });
+        hero.addEventListener('play', syncToggle);
+        hero.addEventListener('pause', syncToggle);
+        syncToggle();
       }
 
       // Count a number up from zero to its printed value (the final text is restored exactly).
@@ -756,19 +818,98 @@
       }
 
       // Play looping clips only while visible; keep posters for reduced-motion users.
+      const clips = [...document.querySelectorAll('.thumb video, .bt-video video')];
+      const lightPoster = new Map(clips.map((v) => [v, v.getAttribute('poster')]));
+      // Wide layout: the large demo card is tall and has a portrait clip of its own.
+      const tallMQ = window.matchMedia('(min-width: 1069px)');
+      const clipSrc = (v) => themed((tallMQ.matches && v.dataset.tall) || v.dataset.src);
+      const clipPoster = (v) => themed((tallMQ.matches && v.dataset.tallPoster) || lightPoster.get(v));
+      const visible = new Set();
+      const loadClip = (v) => {
+        const src = clipSrc(v);
+        if (v.getAttribute('src') !== src) v.src = src;
+        v.play().catch(() => {});
+      };
+      const syncClips = () => clips.forEach((v) => {
+        v.poster = clipPoster(v);
+        if (visible.has(v)) loadClip(v);
+      });
+      syncClips();
+      onChange(darkMQ, syncClips);
+      onChange(tallMQ, syncClips);
       if (!reduce && hasIO) {
         const vio = new IntersectionObserver((entries) => {
           for (const e of entries) {
             const v = e.target;
             if (e.isIntersecting) {
-              if (!v.src) v.src = v.dataset.src;
-              v.play().catch(() => {});
+              visible.add(v);
+              loadClip(v);
             } else {
+              visible.delete(v);
               v.pause();
             }
           }
         }, { rootMargin: '120px' });
-        document.querySelectorAll('.thumb video, .bt-video video').forEach((v) => vio.observe(v));
+        clips.forEach((v) => vio.observe(v));
+      }
+
+      // Method: once, when the diagram comes into view, walk through its three numbered parts; then a click on
+      // a tile lights that part (again: the whole diagram).
+      const diagram = document.getElementById('diagram');
+      const stepTiles = [...document.querySelectorAll('.tile[data-step]')];
+      const setStep = (n) => {
+        if (n) diagram.dataset.step = n; else delete diagram.dataset.step;
+        stepTiles.forEach((t) => {
+          const on = t.dataset.step === String(n);
+          t.classList.toggle('on', on);
+          t.querySelector('button').setAttribute('aria-pressed', String(on));
+        });
+      };
+      let walk = [];
+      const stopWalk = () => { walk.forEach(clearTimeout); walk = []; };
+      stepTiles.forEach((t) => t.querySelector('button').addEventListener('click', () => {
+        stopWalk();
+        diagram.classList.add('ready');
+        setStep(diagram.dataset.step === t.dataset.step ? 0 : t.dataset.step);
+      }));
+      if (!reduce && hasIO) {
+        const once = new IntersectionObserver(([e]) => {
+          if (!e.isIntersecting) return;
+          once.disconnect();
+          const t0 = 1900; // after the diagram has drawn in
+          walk = [1, 2, 3, 0].map((n, i) => setTimeout(() => {
+            diagram.classList.add('ready');
+            setStep(n);
+          }, t0 + i * 2600));
+        }, { threshold: 0.6 });
+        once.observe(diagram);
+      }
+
+      // Get the simulator's large files into the cache early: when a link to it is pointed at or touched, and on
+      // a desktop, unless the connection is very slow or saving data, as soon as this page is idle.
+      const SIM_FILES = [
+        './three/main.js', './three/asset_manifest.js', './three/vendor/three/three.module.js',
+        './three/wasm/fr3_sim_wasm.js', './three/wasm/fr3_sim_wasm.wasm', './three/assets/fr3_kuka_visual.glb',
+        './three/assets/studio_ibl.hdr', './three/vendor/draco/draco_wasm_wrapper.js', './three/vendor/draco/draco_decoder.wasm',
+      ];
+      let warmed = false;
+      const warm = () => {
+        if (warmed) return;
+        warmed = true;
+        for (const href of SIM_FILES) {
+          const l = document.createElement('link');
+          l.rel = 'prefetch';
+          l.href = href;
+          document.head.appendChild(l);
+        }
+      };
+      document.querySelectorAll('a[href^="./three/"]').forEach((a) => {
+        for (const ev of ['pointerenter', 'focus', 'touchstart']) a.addEventListener(ev, warm, { once: true, passive: true });
+      });
+      const net = navigator.connection;
+      const cheap = !net || (!net.saveData && !/2g/.test(net.effectiveType || ''));
+      if (cheap && window.matchMedia('(hover: hover) and (min-width: 835px)').matches) {
+        window.addEventListener('load', () => setTimeout(() => (window.requestIdleCallback || setTimeout)(warm), 1500));
       }
 
       // Section links: highlight the section that holds the middle of the viewport.
@@ -798,13 +939,11 @@
       document.addEventListener('click', (e) => { if (isOpen() && !menu.contains(e.target)) setMenu(false); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setMenu(false); btn.focus(); } });
 
-      // Demo track: arrows, dots and edge fades follow the scroll position.
+      // Demo cards on phones: dots and edge fades follow the scroll position.
       const track = document.getElementById('demoTrack');
-      const prev = document.getElementById('trackPrev');
-      const next = document.getElementById('trackNext');
       const dotsEl = document.getElementById('trackDots');
       const cards = [...track.querySelectorAll('.hcard')];
-      const step = () => (cards[0] ? cards[0].getBoundingClientRect().width + 20 : track.clientWidth * 0.8);
+      const step = () => (cards[0] ? cards[0].getBoundingClientRect().width + 16 : track.clientWidth * 0.8);
       const go = (left) => track.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
       const dots = cards.map((card, i) => {
         const d = document.createElement('button');
@@ -817,8 +956,6 @@
       const update = () => {
         const max = track.scrollWidth - track.clientWidth;
         const x = track.scrollLeft;
-        prev.disabled = x <= 2;
-        next.disabled = x >= max - 2;
         track.classList.toggle('fade-l', x > 2);
         track.classList.toggle('fade-r', x < max - 2);
         // At the right end the last card is current even if it does not reach the left edge.
@@ -826,8 +963,6 @@
         dots.forEach((d, i) => d.setAttribute('aria-current', String(i === active)));
         dotsEl.hidden = max <= 2;
       };
-      prev.addEventListener('click', () => go(track.scrollLeft - step()));
-      next.addEventListener('click', () => go(track.scrollLeft + step()));
       track.addEventListener('scroll', update, { passive: true });
       window.addEventListener('resize', update);
       update();

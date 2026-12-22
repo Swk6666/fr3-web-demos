@@ -3,7 +3,11 @@
 // estimator, GRU, friction shaping, full MOB, SE3, QP on the elastic plant, exported by
 // simulation/web/tools/export_sim_scene.py); the rigid scenes below are only the fallback when an
 // aligned scene cannot be loaded.
-import createFr3SimModule from './wasm/fr3_sim_wasm.js';
+import { SCENE_FILES } from './asset_manifest.js';
+
+// Loaded in parallel with the data files below, not before them (a static import would delay them all).
+const simModuleFactory = import('./wasm/fr3_sim_wasm.js').then((m) => m.default);
+simModuleFactory.catch(() => {}); // reported by ensureInit
 
 let Module = null;
 let session = null;
@@ -52,12 +56,7 @@ let lastFrameSent = 0;
 async function fetchUint8WithProgress(url, onChunk) {
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Failed to fetch ${url}: HTTP ${resp.status}`);
-  const total = Number(resp.headers.get('content-length')) || 0;
-  if (!resp.body || !resp.body.getReader) {
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    onChunk(buf.byteLength, total || buf.byteLength);
-    return buf;
-  }
+  if (!resp.body || !resp.body.getReader) return new Uint8Array(await resp.arrayBuffer());
   const reader = resp.body.getReader();
   const chunks = [];
   let loaded = 0;
@@ -66,7 +65,7 @@ async function fetchUint8WithProgress(url, onChunk) {
     if (done) break;
     chunks.push(value);
     loaded += value.byteLength;
-    onChunk(loaded, total || loaded);
+    onChunk(loaded);
   }
   const out = new Uint8Array(loaded);
   let offset = 0;
@@ -77,45 +76,59 @@ async function fetchUint8WithProgress(url, onChunk) {
   return out;
 }
 
-async function ensureInit() {
+// Every file is downloaded once; the page turns the reported bytes into the loading bar.
+const downloads = new Map(); // path -> Promise<Uint8Array>
+function download(path) {
+  let p = downloads.get(path);
+  if (!p) {
+    p = fetchUint8WithProgress(`./${path}`, (loaded) => postMessage({ type: 'progress', path, loaded }));
+    downloads.set(path, p);
+    p.then(
+      () => postMessage({ type: 'progress', path, done: true }),
+      () => downloads.delete(path) // a failed file can be retried; whoever awaits it reports the error
+    );
+  }
+  return p;
+}
+
+const WASM_PATH = 'wasm/fr3_sim_wasm.wasm';
+const PHYSICS_PATHS = [...PHYSICS_ASSETS, 'sea_wave_kuka.bin'].map((f) => `assets/physics/${f}`);
+
+// Start everything a demo needs at once, before the first file has arrived.
+function startDownloads(demoId) {
+  if (!Module) download(WASM_PATH);
+  if (!loadedAssets) PHYSICS_PATHS.forEach(download);
+  const scene = ALIGNED_DEMOS.get(demoId);
+  if (!alignedScenes.has(scene)) (SCENE_FILES[scene] || []).forEach(download);
+}
+
+let initPromise = null;
+function ensureInit() {
+  initPromise ??= init().catch((err) => {
+    initPromise = null;
+    throw err;
+  });
+  return initPromise;
+}
+
+async function init() {
   if (!Module) {
     postMessage({ type: 'status', text: 'Loading simulation…' });
-    const wasmBytes = await fetchUint8WithProgress('./wasm/fr3_sim_wasm.wasm', (loaded, total) => {
-      postMessage({ type: 'progress', key: 'wasm', loaded, total });
-    });
+    const [createFr3SimModule, wasmBinary] = await Promise.all([simModuleFactory, download(WASM_PATH)]);
     postMessage({ type: 'status', text: 'Preparing physics…' });
-    Module = await createFr3SimModule({ wasmBinary: wasmBytes });
+    Module = await createFr3SimModule({ wasmBinary });
     session = new Module.WasmSimSession();
+    downloads.delete(WASM_PATH);
   }
   if (!loadedAssets) {
     postMessage({ type: 'status', text: 'Loading models…' });
-    const allFiles = [...PHYSICS_ASSETS, 'sea_wave_kuka.bin'];
-    const perLoaded = new Map();
-    const perTotal = new Map();
-    const emitPhysicsProgress = () => {
-      let l = 0;
-      let t = 0;
-      for (const f of allFiles) {
-        l += perLoaded.get(f) || 0;
-        t += perTotal.get(f) || 0;
-      }
-      postMessage({ type: 'progress', key: 'physics', loaded: l, total: Math.max(t, l) });
-    };
-
-    const results = await Promise.all(
-      allFiles.map(async (fname) => {
-        const buf = await fetchUint8WithProgress(`./assets/physics/${fname}`, (loaded, total) => {
-          perLoaded.set(fname, loaded);
-          perTotal.set(fname, total);
-          emitPhysicsProgress();
-        });
-        return [fname, buf];
-      })
-    );
-    for (const [fname, buf] of results) {
+    const buffers = await Promise.all(PHYSICS_PATHS.map(download));
+    buffers.forEach((buf, i) => {
+      const fname = PHYSICS_PATHS[i].split('/').pop();
       if (fname === 'sea_wave_kuka.bin') session.loadSeaWave(buf);
       else session.addAsset(fname, buf);
-    }
+      downloads.delete(PHYSICS_PATHS[i]);
+    });
     loadedAssets = true;
   }
 }
@@ -124,15 +137,12 @@ async function ensureInit() {
 async function ensureAligned(scene) {
   if (alignedScenes.has(scene)) return alignedScenes.get(scene);
   postMessage({ type: 'status', loadId: currentLoadId, text: 'Loading GRU + MOB low level…' });
-  const base = './assets/aligned';
-  const response = await fetch(`${base}/aligned_${scene}.json`);
-  if (!response.ok) throw new Error(`aligned_${scene}.json: HTTP ${response.status}`);
-  const documentText = await response.text();
+  const base = 'assets/aligned';
+  const documentText = new TextDecoder().decode(await download(`${base}/aligned_${scene}.json`));
   const doc = JSON.parse(documentText);
-  const xml = await fetchUint8WithProgress(`${base}/${doc.xml}`, () => {});
-  session.addAsset(doc.xml, xml);
+  session.addAsset(doc.xml, await download(`${base}/${doc.xml}`));
   await Promise.all(doc.gru.files.map(async (f) => {
-    const bytes = await fetchUint8WithProgress(`${base}/${doc.gru.directory}/${f.name}`, () => {});
+    const bytes = await download(`${base}/${doc.gru.directory}/${f.name}`);
     session.writeFile(`${doc.gru.mount}/${f.name}`, bytes);
   }));
   const entry = { xml: doc.xml, document: documentText };
@@ -140,18 +150,21 @@ async function ensureAligned(scene) {
   return entry;
 }
 
-async function loadMainScene(demoId, override) {
+// Returns false if another demo was picked while this one's files were still downloading.
+async function loadMainScene(demoId, override, loadId) {
   const wantAligned = ALIGNED_DEMOS.has(demoId);
   currentAligned = false;
   if (wantAligned) {
     try {
       const a = await ensureAligned(ALIGNED_DEMOS.get(demoId));
+      if (loadId !== currentLoadId) return false;
       session.loadAlignedScene(a.xml, a.document, demoId);
       currentAligned = true;
     } catch (err) {
       console.error('[SimWorker] aligned low level unavailable, using the rigid scene:', err);
     }
   }
+  if (loadId !== currentLoadId) return false;
   if (!currentAligned) session.loadScene(DEMO_XML[demoId] ?? DEMO_XML[0], demoId);
   if (override) {
     const p = session.getParams();
@@ -159,6 +172,7 @@ async function loadMainScene(demoId, override) {
     session.setParams(p);
     session.reset();
   }
+  return true;
 }
 
 function stopLoop() {
@@ -262,12 +276,15 @@ onmessage = async (e) => {
     if (msg.type === 'loadDemo') {
       stopLoop();
       running = false;
-      currentLoadId = Number(msg.loadId) || 0;
+      const loadId = Number(msg.loadId) || 0;
+      currentLoadId = loadId;
+      startDownloads(msg.demoId);
       await ensureInit();
+      if (loadId !== currentLoadId) return;
       currentDemoId = msg.demoId;
       postMessage({ type: 'status', loadId: currentLoadId, text: 'Building scene…' });
       session.clearPerturb();
-      await loadMainScene(currentDemoId, msg.paramsOverride);
+      if (!(await loadMainScene(currentDemoId, msg.paramsOverride, loadId))) return;
       accumSim = 0;
       rtfSmooth = speed;
       // Wait for main thread to finish GLB/mesh setup and initial t=0 render before stepping
