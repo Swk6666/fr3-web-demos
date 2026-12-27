@@ -74,8 +74,8 @@ export const SIZES = {
   2619
  ],
  "assets/fr3_kuka_visual.glb": [
-  5188680,
-  4679767
+  6932580,
+  5149500
  ],
  "assets/physics/link0_coll.stl": [
   10084,
@@ -146,8 +146,8 @@ export const SIZES = {
   319014
  ],
  "assets/visual_manifest.json": [
-  23084,
-  2543
+  22290,
+  2476
  ]
 };
 // aligned scene -> files sim_worker.js needs for it
